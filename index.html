@@ -1,0 +1,583 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ASCII News Animator</title>
+<meta name="description" content="Turns today's world headlines into looping text-character cartoons. Just the animation screen — it plays automatically and refreshes its headlines live.">
+<style>
+:root{color-scheme:dark}
+*,*::before,*::after{box-sizing:border-box}
+html,body{height:100%}
+body{
+  margin:0; background:#05070f; color:#e8ecff;
+  font:16px/1.4 "Courier New",ui-monospace,monospace;
+  display:grid; place-items:center; min-height:100dvh;
+  padding:calc(12px + env(safe-area-inset-top,0)) 12px calc(12px + env(safe-area-inset-bottom,0));
+}
+.app{width:min(1200px,100%)}
+/* --- the screen (bezel + canvas) --- */
+.bezel{
+  background:#11162a; border:3px solid #59648f; border-radius:18px;
+  box-shadow:0 0 28px #3656c855, inset 0 0 0 2px #0006;
+  overflow:hidden;
+}
+.screen-wrap{position:relative; background:#070b1a}
+canvas#scr{
+  display:block; width:100%; height:auto;
+  text-shadow:none;
+}
+.scan{
+  position:absolute; inset:0; pointer-events:none;
+  background:
+    repeating-linear-gradient(transparent 0 3px, rgb(255 255 255 / .045) 3px 4px),
+    radial-gradient(120% 100% at 50% 50%, transparent 62%, rgb(0 0 0 / .38));
+}
+.bezel:fullscreen{display:flex; flex-direction:column; background:#000; border:none; border-radius:0}
+.bezel:fullscreen .screen-wrap{flex:1; min-height:0}
+.bezel:fullscreen canvas#scr{width:100%; height:100%; object-fit:contain}
+/* controls removed — screen only */
+</style>
+</head>
+<body>
+<main class="app">
+  <div class="bezel" id="bezel" title="Double-click for fullscreen">
+    <div class="screen-wrap">
+      <canvas id="scr" width="1920" height="1240" role="img"
+              aria-label="Animated ASCII cartoon of the current headline"></canvas>
+      <div class="scan" aria-hidden="true"></div>
+    </div>
+  </div>
+
+  <noscript><p style="text-align:center">This animator needs JavaScript to draw its cartoons.</p></noscript>
+</main>
+
+<script>
+'use strict';
+/* ================= setup ================= */
+const W = 60, H = 20, DUR = 10;           // grid cells + scene length (seconds)
+const CELL_W = 32, CELL_H = 62;           // canvas pixels per character cell (Courier New advance ~= .6em)
+const canvas = document.getElementById('scr');
+const ctx = canvas.getContext('2d');
+const COLORS = { n:'#e8ecff', d:'#77839f', y:'#ffd75e', r:'#ff8078', g:'#76e08f', c:'#76c7ff', m:'#ef9cf3', cap:'#070b1a' };
+
+const bezelEl  = document.getElementById('bezel');
+
+const params = new URLSearchParams(location.search);
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+let pendingAt = Math.max(0, Math.min(DUR - 0.01, parseFloat(params.get('at') || params.get('t') || '0') || 0));
+
+let kind = 'other', text = '', sceneFn = () => {};
+let cur = 0, p = 0, t = 0;                 // p = seconds into scene, t = 12fps tick
+let playing = true, live = false, userChoseScene = false;
+let grid = [], cols = [], parts = [], needsDraw = true, lastTs = 0, lastPhase = -1;
+let rng = Math.random;
+
+/* Deterministic per-headline RNG, so a paused frame never flickers or re-rolls. */
+function seedRand(str) {
+  let h = 2166136261;
+  for (let i = 0; i < str.length; i++) h = Math.imul(h ^ str.charCodeAt(i), 16777619);
+  let s = h >>> 0;
+  rng = () => {
+    s = (s + 0x6D2B79F5) | 0;
+    let x = Math.imul(s ^ (s >>> 15), 1 | s);
+    x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    return ((x ^ (x >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/* ================= drawing helpers ================= */
+function put(x, y, a, c = '') {
+  a.split('\n').forEach((row, j) => [...row].forEach((ch, i) => {
+    const u = Math.round(x) + i, v = Math.round(y) + j;
+    if (ch !== ' ' && u >= 0 && u < W && v >= 0 && v < H) { grid[v][u] = ch; cols[v][u] = c; }
+  }));
+}
+const clamp = v => Math.max(0, Math.min(1, v));
+const ease = v => { v = clamp(v); return v * v * (3 - 2 * v); };
+
+function emit(x, y, n, c, ch, sp, up = 0, grav = 8) {
+  for (let i = 0; i < n; i++) {
+    const a = rng() * 6.283, v = sp * (.3 + rng());
+    parts.push({ x, y, vx: Math.cos(a) * v * 1.8, vy: Math.sin(a) * v - up, life: .5 + rng(), c, ch, grav });
+  }
+}
+function fx(dt) {
+  parts = parts.filter(q => (q.life -= dt) > 0);
+  for (const q of parts) {
+    q.vy += q.grav * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    put(q.x, q.y, q.life > .4 ? q.ch : '.', q.c);
+  }
+}
+const burst = (x, y, a, c) => {
+  if (a > 0 && a < 1.5) for (let i = 0; i < 12; i++) {
+    const r = a * 8, n = i * Math.PI / 6;
+    put(x + Math.cos(n) * r * 1.6, y + Math.sin(n) * r * .7, a < .8 ? '*' : '.', c);
+  }
+};
+const stars = n => { for (let i = 0; i < n; i++) put(i * 23 % W, i * 7 % 15, (i + (t >> 3)) % 6 ? '.' : '*', 'y'); };
+const city = () => {
+  for (let i = 0; i < 9; i++) {
+    const x = ((i * 9 - t / 6) % 81 + 81) % 81 - 10, h = 3 + i * 5 % 5;
+    put(x, 17 - h, ' ____\n' + Array.from({ length: h - 1 }, (_, j) => '|' + ((i + j + (t >> 4)) % 3 ? '. .' : '# .') + ' |').join('\n'), 'd');
+  }
+};
+const hills = () => {
+  city();
+  for (let x = 0; x < W; x++) { const h = Math.round(2 + Math.sin((x + t / 3) / 7) * 1.5); put(x, 17 - h, '_', 'g'); }
+  put(0, 17, '='.repeat(W), 'g');
+};
+const globe = () => {
+  stars(25);
+  const land = '  ##   ###  #    ####   ##  ';
+  put(20, 4, "      _.-----._\n   .-'         '-.", 'c');
+  for (let j = 0; j < 6; j++) {
+    const half = [10, 12, 13, 13, 12, 10][j];
+    put(30 - half, 6 + j, '(' + (land + land).slice((t / 3 + j * 7 | 0) % land.length).slice(0, half * 2 - 1).replace(/ /g, '.') + ')', j % 2 ? 'g' : 'c');
+  }
+  const sa = t / 5;
+  put(30 + Math.cos(sa) * 23, 9 + Math.sin(sa) * 4, t % 4 < 2 ? '<+>' : '<=>', 'y');
+  const ph = t % 48;
+  if (ph < 6) { put(ph * 6, 2 + ph, '*', 'y'); put(ph * 6 - 2, 3 + ph, '.', 'c'); }
+  put(20, 12, "   '-._     _.-'\n       '---'", 'c');
+  put(0, 17, '='.repeat(W), 'd');
+};
+
+/* ================= scenes (first regex match wins) ================= */
+const S = {
+  files: [/epstein|classified|\bleak\b|leaked|documents|whistleblow/i, () => {
+    put(15, 3, "             _|_\n          .-\"   \"-.\n         /_________\\\n  _______|_|_|_|_|_|_______\n |  []  []  []  []  []  []  |\n |__[]__[]__[]__|__[]__[]___|", 'c');
+    for (let i = 0; i < 4; i++) put(3 + i * 15, 10 + Math.round(Math.sin(t / 8 + i)), ' ____\n|====|\n|=== |\n|====|');
+    put(16, 3 + ((t >> 2) % 9), '-'.repeat(28), 'y');
+    if (p > 5.5 && p < 5.9 && live) emit(46, 13, 6, 'r', '*', 6, 3);
+    if (p > 5.5) put(40, 14, t % 2 ? '[ RELEASED ]' : '[RELEASED]', 'r');
+    const w = /override/i.test(text) ? 'VETO OVERRIDDEN' : /veto/i.test(text) ? 'VETOED' : /court/i.test(text) ? 'COURT FIGHT AHEAD?' : 'RECORDS REQUESTED';
+    if (p > 4) put((W - w.length - 4) / 2, 15, '[ ' + w + ' ]', 'y');
+    put(0, 17, '='.repeat(W), 'd');
+  }],
+  space: [/space|rocket|starship|moon|mars|nasa|satellite|astronaut|spacecraft|orbiter/i, () => {
+    stars(40);
+    const y = p < 6 ? -8 + 17 * ease(p / 6) : 9;
+    put(14, 4, Array(13).fill('|#|').join('\n'), 'c');
+    const grab = p > 6 ? Math.min(10, (p - 6) * 8) : 0;
+    put(17, 11, '='.repeat(grab), 'c');
+    put(27 + (p > 6.3 ? Math.round(Math.sin(t / 3)) : 0), y, ' /\\\n |  |\n |()|\n |  |\n/|__|\\');
+    if (t % 4 < 2) put(16, 3, '*', 'r');
+    if (p < 6.3 && live) emit(30, y + 5, 4, p % .2 < .1 ? 'y' : 'r', '*', 3, -9, 2);
+    if (p > 7 && p < 9 && live && rng() < .15) emit(8 + rng() * 44, 3 + rng() * 5, 18, 'ymgc'[rng() * 4 | 0], '*', 6);
+    if (p < 6.3) put(28, y + 5, t % 2 ? '\\##/\n \\/' : '(##)\n ||', 'r');
+    if (p > 7) { put(38, 6, 'CAUGHT!', 'y'); burst(29, 8, p - 7, 'y'); burst(45, 3, p - 8, 'm'); }
+    hills();
+  }],
+  sport: [/\b(sport|football|soccer|goal|olympic|medal|champion|championship|tournament|stadium|striker|league|world cup)\b|won the/i, () => {
+    for (let y = 2; y < 6; y++) for (let x = 0; x < W; x++)
+      if ((x * 7 + y * 13 + t) % 5) put(x, y, '.', 'ymgc'[(x * 3 + y + (t >> 3)) % 4]);
+    put(0, 6, '='.repeat(W), 'c');
+    put(0, 16, '='.repeat(W), 'g');
+    put(30, 13, '|', 'g');
+    const running = p < 6;
+    const x = running ? -3 + 58 * ease(p / 6) : 52;
+    const ballY = running ? 15 - Math.round(Math.sin(clamp(p / 6) * Math.PI) * 4) : 14 - Math.round(Math.abs(Math.sin(t / 2)) * 2);
+    put(Math.round(x) + 4, ballY, 'o', 'n');
+    put(Math.round(x), running ? 12 + (t % 4 < 2 ? 0 : -1) : 11,
+        running ? ' o\n/|\\\n/ \\' : '\\o/\n |\n/ \\', 'y');
+    if (p > 6) {
+      put(6, 8, 'CHAMPIONS!', 'y');
+      burst(52, 11, p - 6, 'y'); burst(18, 9, p - 6.5, 'm');
+      if (live && rng() < .3) emit(52, 10, 2, 'ymgc'[rng() * 4 | 0], '*', 5, 3);
+    }
+    if (live && p > 2 && p < 2.3) emit(Math.round(x) + 4, ballY, 4, 'n', '*', 4, 2);
+  }],
+  game: [/aula|school|login|sign in|xbox|playstation|\bgame\b|gaming|outage|internet|hack|breach|server/i, () => {
+    const bad = p > 3 && p < 7.5;
+    put(17, 3, ' ________________________\n|                        |\n|                        |\n|                        |\n|                        |\n|________________________|\n          _|  |_', 'c');
+    if (p < 3) {
+      put(23, 5, 'SIGNING IN');
+      put(23, 7, '[' + '#'.repeat(p * 4 | 0).padEnd(14, '.') + ']', 'g');
+    } else if (bad) {
+      put(25, 5, 'ERROR  x_x', 'r');
+      for (let i = 0; i < 14; i++) put(18 + (i * 11 + t * 7) % 23, 4 + (i * 3 + t) % 4, '#%&?'[i % 4], 'r');
+    } else {
+      put(23, 6, 'BACK ONLINE! ^_^', 'g');
+      if (t % 4 < 2) put(40, 6, '_', 'g');
+      burst(29, 6, p - 7.5, 'g');
+    }
+    if (bad && live && rng() < .4) emit(30, 8, 3, 'y', '/', 7);
+    if (p > 7.5 && p < 8 && live) emit(30, 6, 5, 'g', '+', 8, 3);
+    put(3 + (bad ? t % 2 : 0), 11, bad ? ' (>_<)\n \\| |/\n / \\' : p > 7.5 && t % 6 < 3 ? '\\(^o^)/\n  | |\n  / \\' : ' (o_o)\n /| |\\\n  / \\', 'y');
+    put(47, 13, '[+  o o]', 'm');
+    hills();
+  }],
+  money: [/bitcoin|crypto|market|stock|shares?|\bprice|\bprices\b|trade|econom|bank|inflation|interest rate|\boil\b|dollar|euro|billion|consumer|\bbudget\b|\btax\b/i, () => {
+    const down = /fall|fell|drop|declin|down|lower|slid/i.test(text), c = down ? 'r' : 'g';
+    let tx = 5, ty = 10;
+    for (let i = 0; i < 10; i++) {
+      const h = 2 + (down ? 10 - i : i), n = h * clamp(p * 1.6 - i);
+      for (let j = 0; j < n; j++) put(6 + i * 5, 16 - j, '[#]', c);
+      if (n >= h) { tx = 6 + i * 5; ty = 16 - h; }
+    }
+    if (p > 6 && live && rng() < .5) emit(tx + 1, ty - 2, 2, down ? 'r' : 'y', down ? 'v' : '$', 5, 4);
+    put(tx - 1, ty - 2, down ? (t % 8 < 4 ? ' (;_;)\n  /|\\' : ' (@_@)\n  /|\\') : (t % 8 < 4 ? ' (^o^)/\n  /|' : ' (^o^)\\\n  |/'), 'y');
+    for (let i = 0; i < 9; i++) put(i * 7 + 2, (p * 6 + i * 5) % 16, '$', 'y');
+    put(2, 1, down ? 'DOWN v' : 'UP ^', c);
+    hills();
+  }],
+  chip: [/\bchip\b|semiconductor|export controls|\bai\b|artificial intelligence|nvidia|robot|computer|software/i, () => {
+    stars(12);
+    const x = -6 + 34 * ease(p / 4) - (p > 6 ? 30 * ease((p - 6) / 3) : 0);
+    put(40, 5, ' | | | | |\n+---------+\n|         |\n|  CHIP   |\n|         |\n+---------+\n | | | | |', 'c');
+    put(x, 13, '[o_o]\n/|#|\\\n ' + (t % 4 < 2 ? 'd b' : 'q p'), 'm');
+    put(x + 2, 12, t % 4 < 2 ? '*' : '.', 'r');
+    if (live && rng() < .15) emit(44 + rng() * 8, 6, 1, 'y', '*', 2, 1);
+    if (p > 2.5) put(36, 9, Array(8).fill('||').join('\n'), 'r');
+    if (p > 3.5 && p < 7) put(29, 8, 'STOP!', 'r');
+    if (p > 3.5 && p < 3.8 && live) emit(36, 11, 4, 'r', 'x', 8, 4);
+    if (p > 6) put(x + 1, 11, '...', 'y');
+    hills();
+  }],
+  health: [/ebola|health|virus|hospital|outbreak|vaccine|disease|cancer|patients?|doctors?|medical/i, () => {
+    const sun = ease(p / 5);
+    put(46, 13 - 11 * sun, ' \\ | /\n-- O --\n / | \\', 'y');
+    put(20, 8, '     _[+]_\n    |     |\n ___|  _  |___\n|[] | | | | []|\n|___|_|_|_|___|', 'c');
+    for (let i = 0; i < 4; i++)
+      put(3 + i * 15, 14 - ((t + i * 3) % 8 < 4 ? 1 : 0), p > 5 ? '\\o/\n |\n/ \\' : ' o\n/|\\\n/ \\', 'm');
+    if (p > 3) { const pat = '..^^..'; for (let i = 0; i < 18; i++) put(21 + i, 7, pat[(i + t) % pat.length], 'g'); }
+    if (live && rng() < .08) emit(52, 3, 1, 'y', '*', 2, 1);
+    if (p > 6 && live && rng() < .3) emit(rng() * 60, 0, 2, 'm', 'o', 1, 0, 3);
+    if (p > 6) { put(22, 3, 'ALL CLEAR SOON', 'g'); burst(8, 4, p - 6, 'm'); burst(30, 5, p - 7, 'y'); }
+    hills();
+  }],
+  weather: [/storm|snow|rain|flood|weather|christmas|holiday|heatwave|heat wave|drought|hurricane|typhoon|wildfire/i, () => {
+    for (let i = 0; i < 45; i++) put((i * 17 + Math.sin(t / 8 + i) * 2 + W) % W, (i * 5 + t / 3) % 17, i % 3 ? '.' : '*', 'c');
+    put(25, 7, '    *\n   /o\\\n  /  o\\\n /o    \\\n/___o___\\\n   |_|', 'g');
+    put(29, 7, t % 6 < 3 ? '*' : '+', 'y');
+    put(-8 + 28 * ease(p / 4), 13, '  _\n (")\n( : )\n( : )');
+    if (p > 4) put(Math.round(-8 + 28 * ease(p / 4)) + 5, 15, t % 4 < 2 ? '/' : '\\', 'c');
+    if (t % 36 < 12) burst(31, 6, (t % 36) / 12, 'y');
+    hills();
+  }],
+  traffic: [/\bcars?\b|traffic|train|bridge|recall|airbag|airport|flights?|\bplane\b|railway|motorway|evacuat/i, () => {
+    put(8, 6, '|\\                                        /|\n| \\__________________________________ __/ |', 'c');
+    put(30, 5, t % 4 < 2 ? '*' : '.', 'y');
+    for (let i = 0; i < 4; i++) put((t * (1 + i % 2 * .5) + i * 19) % 76 - 12, 13 + i % 2 * 2, " __[]__\n'-o--o-'", 'ymrg'[i]);
+    if (/recall|airbag/i.test(text) && p > 3) { put(24, 8, '! RECALL !', 'r'); put(27, 10, '( AIRBAG )', 'y'); }
+    for (let i = 0; i < 25; i++) put(i * 23 % W, (i * 5 + t / 3) % 12, '.', 'c');
+    hills();
+  }],
+  politics: [/election|vote|voting|ballot|president|prime minister|parliament|senate|lawmakers|congress|government|summit|minister|trump|security council|secretary-general|\bUN\b|talks|negotiat|diplom/i, () => {
+    const fw = t % 4 < 2;
+    put(7, 3, fw ? '|\n|##\n|##\n|#_\n|' : '|\n|#_\n|##\n|##\n|', 'r');
+    put(50, 3, fw ? '|\n##|\n##|\n_##|\n|' : '|\n_##|\n##|\n##|\n|', 'c');
+    put(28, 8, '(o_o)', 'y');
+    put(33, fw ? 7 : 8, fw ? '\\' : '/', 'y');
+    put(29, 9, '(*)', 'y');
+    put(30, 10, '|', 'y');
+    put(24, 11, '  _v_\n  |###|\n  |###|\n _|###|_\n/_______\\', 'c');
+    const ballot = /election|vote|voting|ballot/i.test(text);
+    if (ballot) {
+      put(42, 12, '[ ]\n|___|', 'c');
+      if (p > 4) put(42, 11, '[x]', 'g');
+    }
+    if (live && rng() < .25) emit(5 + rng() * 10, 13, 1, 'y', '*', 2, 2);
+    if (live && rng() < .25) emit(45 + rng() * 10, 13, 1, 'y', '*', 2, 2);
+    if (ballot && p > 5 && live && rng() < .2) emit(44, 11, 2, 'g', '+', 4, 3);
+    for (let i = 0; i < 8; i++) put(4 + i * 7, 14 + ((t + i) % 2), '(o)', 'n');
+    const w = ballot ? 'COUNTING VOTES' : /summit/i.test(text) ? 'WORLD SUMMIT' : 'AT THE PODIUM';
+    if (p > 3) put((W - w.length) / 2, 4, w, 'y');
+    hills();
+  }],
+  serious: [/kill|dead|death|dies|\bwar\b|crash|quake|earthquake|fire|strike|bomb|shoot|attack|trapped|insecurity|shooter|missile|\bmine\b|miners|landslide|threaten|military|fighters|troops|invasion|hostage|murder|terror/i, () => {
+    hills();
+    const on = t % 6 < 3;
+    put(2, 3, on ? '(@)' : '( )', 'r');
+    put(53, 3, on ? '( )' : '(@)', 'r');
+    const hx = (t * 2) % 72 - 6;
+    put(hx, 3, (t % 2 ? '-|-' : '\\|/') + '\n |_|\\\n   --', 'c');
+    const rr = 1 + (t / 3) % 6;
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; put(30 + Math.cos(a) * rr * 1.7, 10 + Math.sin(a) * rr * .7, '.', 'r'); }
+    put(29, 10, '*', 'r');
+    if (p > 2 && t % 8 < 6) put((W - 8) / 2, 5, 'BREAKING', 'r');
+    put(8 + (t % 2), 15, '\\/\\/\\/', 'd');
+  }],
+  other: [/./, () => globe()]
+};
+
+const CAP = {
+  serious: ['World news', 'Breaking news', 'Still developing'],
+  files:   ['A fight over records', 'What happened', 'The story is still developing'],
+  space:   ['Liftoff!', 'Coming back down...', 'The tower catches it!'],
+  sport:   ['To the stadium', 'And they run...', 'Champions!'],
+  game:    ['Trying to sign in', 'The screen says no', 'Back again, later on'],
+  traffic: ['Off we go', 'Busy roads ahead', 'Drive safely'],
+  money:   ['Watching the chart', 'Here it goes...', 'What a day'],
+  chip:    ['A robot wants a chip', 'Barrier down!', 'No chip today'],
+  health:  ['A new morning', 'The watch continues', 'Hopeful news'],
+  weather: ['Snow starts falling', 'Building a friend', 'Cozy season'],
+  politics:['At the podium', 'All eyes on the mic', 'More to follow'],
+  other:   ['World news', "Today's story", 'More to follow']
+};
+const TITLE = { serious:'WORLD', files:'FILES', space:'SPACE', sport:'SPORT', game:'LOGIN', traffic:'TRAVEL', money:'MONEY', chip:'CHIPS', health:'HEALTH', weather:'SNOW', politics:'VOTE', other:'NEWS' };
+
+/* 3x5 pixel font, complete A-Z + 0-9 (the old map missed most letters). */
+const FONT = {
+  A:['010','101','111','101','101'], B:['110','101','110','101','110'], C:['011','100','100','100','011'],
+  D:['110','101','101','101','110'], E:['111','100','110','100','111'], F:['111','100','110','100','100'],
+  G:['011','100','101','101','011'], H:['101','101','111','101','101'], I:['111','010','010','010','111'],
+  J:['001','001','001','101','010'], K:['101','110','100','110','101'], L:['100','100','100','100','111'],
+  M:['101','111','111','101','101'], N:['101','111','111','111','101'], O:['010','101','101','101','010'],
+  P:['110','101','110','100','100'], Q:['010','101','101','110','011'], R:['110','101','110','101','101'],
+  S:['011','100','010','001','110'], T:['111','010','010','010','010'], U:['101','101','101','101','111'],
+  V:['101','101','101','101','010'], W:['101','101','101','111','101'], X:['101','010','010','010','101'],
+  Y:['101','101','010','010','010'], Z:['111','001','010','100','111'],
+  '0':['111','101','101','101','111'], '1':['010','110','010','010','111'], '2':['010','101','001','010','111'],
+  '3':['110','001','010','001','110'], '4':['101','101','111','001','001'], '5':['111','100','110','001','110'],
+  '6':['011','100','110','101','010'], '7':['111','001','010','010','010'], '8':['010','101','010','101','010'],
+  '9':['010','101','011','001','110'], ' ':['000','000','000','000','000']
+};
+
+const news=[
+"US official disputes China's account of Trump's Taiwan remarks",
+"US lawmakers pass chip export limits aimed at China",
+"China calls the US chip restrictions egregious",
+"Trump and Eisenkot meet: no immediate plan to attack Iran",
+"UN Security Council backs a caretaker Secretary-General",
+"EU says it is sending nearly €10 billion to Ukraine",
+"Russia hopes for new talks with US and Ukraine",
+"Iran says a tanker hit a mine in the Strait of Hormuz",
+"Kuwait intercepts a missile attack",
+"Sudan: over 19 million face severe food insecurity",
+"US approves possible $12bn military sale to Saudi Arabia",
+"North Korea threatens Japan over military build-up",
+"Sheikh Hasina announces possible return to Bangladesh",
+"Peru landslide kills at least 23",
+"35 miners trapped in flooded Bolivian gold mine",
+"Thailand charges man with recruiting fighters for Russia",
+"Buffalo supermarket shooter convicted on federal charges",
+"SpaceX Starship caught by tower after 16th test flight",
+"Kenya expected to finish Ebola monitoring period",
+"Xbox outage hits players before Christmas"];
+
+/* ================= scene lifecycle ================= */
+function set(v) {
+  parts = [];
+  text = v;
+  kind = Object.keys(S).find(n => S[n][0].test(v)) || 'other';
+  sceneFn = S[kind][1];
+  seedRand(kind + '|' + v);
+  p = pendingAt; pendingAt = 0; lastPhase = -1; lastTs = 0;
+  const idx = news.indexOf(v);
+  if (idx >= 0) cur = idx;
+  needsDraw = true;
+}
+function step(d) {
+  userChoseScene = true;
+  cur = (cur + d + news.length) % news.length;
+  set(news[cur]);
+  setPlaying(true);
+}
+function restart() {
+  userChoseScene = true;
+  parts = [];
+  seedRand(kind + '|' + text);
+  p = 0; lastPhase = -1; lastTs = 0;
+  setPlaying(true);
+  needsDraw = true;
+}
+function setPlaying(v) {
+  playing = v;
+  if (v) needsDraw = true;
+}
+
+function title() {
+  const w = TITLE[kind] || 'NEWS';
+  const x0 = (W - w.length * 8 + 2) / 2 | 0;
+  const slide = (1 - ease(p / .6)) * -12;
+  for (let y = 2; y < 15; y++) for (let x = 0; x < W; x++) { grid[y][x] = ' '; cols[y][x] = ''; }
+  [...w].forEach((ch, n) => {
+    const glyph = FONT[ch] || FONT[' '];
+    glyph.forEach((row, r) => [...row].forEach((b, i) => {
+      if (b === '1') put(x0 + n * 8 + i * 2, 6 + r + slide, '##', 'ymcg'[(n + (t >> 2)) % 4]);
+    }));
+  });
+  put(0, 3, '=-'.repeat(31).slice(t % 2), 'r');
+  put(0, 13, '-='.repeat(31).slice(t % 2), 'r');
+}
+
+/* ================= render (canvas, no DOM churn) ================= */
+function render() {
+  ctx.save();
+  ctx.fillStyle = '#070b1a';
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const shaking = !reducedMotion && live &&
+    ((kind === 'game' && p > 3 && p < 4.2) || (kind === 'space' && p < 1.5));
+  if (shaking) ctx.translate(rng() * 6 - 3, rng() * 4 - 2);
+  ctx.font = '54px "Courier New", monospace';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const ch = grid[y][x];
+    const cls = cols[y][x];
+    const cx = x * CELL_W + CELL_W / 2, cy = y * CELL_H + CELL_H / 2 + 2;
+    if (cls === 'cap') {
+      ctx.shadowBlur = 0;
+      ctx.fillStyle = '#e8ecff';
+      ctx.fillRect(x * CELL_W, y * CELL_H, CELL_W, CELL_H);
+      if (ch && ch !== ' ') {
+        ctx.fillStyle = COLORS.cap;
+        ctx.fillText(ch, cx, cy);
+      }
+    } else if (ch && ch !== ' ') {
+      const color = COLORS[cls] || COLORS.n;
+      ctx.fillStyle = color;
+      ctx.shadowColor = color;
+      ctx.shadowBlur = cls ? 9 : 0;
+      ctx.fillText(ch, cx, cy);
+    }
+  }
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
+
+function drawScene(dt) {
+  live = playing && dt > 0;
+  t = p * 12 | 0;
+  grid = Array.from({ length: H }, () => Array(W).fill(' '));
+  cols = Array.from({ length: H }, () => Array(W).fill(''));
+  sceneFn();
+  fx(Math.max(0, dt));
+
+  const phase = p < 3.3 ? 0 : p < 6.6 ? 1 : 2;
+  const caption = CAP[kind][phase];
+  const msg = ' ' + caption + ' ';
+  const mx = (W - msg.length) / 2 | 0;
+  for (let i = 0; i < msg.length; i++) { grid[0][mx + i] = msg[i]; cols[0][mx + i] = 'cap'; }
+
+  const tape = ' *** ' + text + '        ';
+  put(0, 18, tape.repeat(20).slice(t % tape.length, t % tape.length + W));
+  put(0, 19, '#'.repeat(Math.round(p / DUR * W)), 'g');
+
+  if (p < 1.6) title();
+
+  const R = Math.min(p / .7, (DUR - p) / .6, 1) * 40;
+  if (R < 40) for (let y = 0; y < 18; y++) for (let x = 0; x < W; x++)
+    if (Math.hypot((x - 30) / 1.7, y - 9) * 1.7 > R) { grid[y][x] = ':'; cols[y][x] = 'd'; }
+
+  render();
+  if (phase !== lastPhase) {
+    lastPhase = phase;
+    canvas.setAttribute('aria-label', text + ' — ' + caption);
+  }
+  needsDraw = false;
+}
+
+function frame(ts) {
+  requestAnimationFrame(frame);
+  if (!lastTs) lastTs = ts;
+  const rawDt = Math.min(.1, (ts - lastTs) / 1000);
+  lastTs = ts;
+  if (playing) {
+    p += rawDt;
+    if (p >= DUR) { step(1); drawScene(0); return; }
+    drawScene(rawDt);
+  } else if (needsDraw) {
+    drawScene(0);
+  }
+}
+
+/* ================= input (no visible controls) ================= */
+function toggleFullscreen() {
+  if (document.fullscreenElement) document.exitFullscreen();
+  else bezelEl.requestFullscreen?.().catch(() => {});
+}
+bezelEl.addEventListener('dblclick', toggleFullscreen);
+
+addEventListener('keydown', e => {
+  if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+  else if (e.key === 'ArrowRight') step(1);
+  else if (e.key === 'ArrowLeft') step(-1);
+  else if (e.key === 'r' || e.key === 'R') restart();
+  else if (e.key === 'f' || e.key === 'F') toggleFullscreen();
+});
+
+/* ================= live headlines =================
+   The built-in `news` list above is the offline fallback (and the list
+   update-news.js maintains at deploy time). At runtime the page fetches
+   fresh headlines: BBC RSS has no CORS header, so it goes via a proxy,
+   with rss2json and Google News as further fallbacks. `news` is mutated
+   in place (never reassigned) so the updater's regex keeps matching. */
+const BBC_FEED = 'https://feeds.bbci.co.uk/news/world/rss.xml';
+const LIVE_SOURCES = [
+  { label: 'BBC World', kind: 'xml', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(BBC_FEED) },
+  { label: 'BBC World', kind: 'json', url: 'https://api.rss2json.com/v1/api.json?rss_url=' + encodeURIComponent(BBC_FEED) },
+  { label: 'BBC World (direct)', kind: 'xml', url: BBC_FEED },
+  { label: 'Google News World', kind: 'xml', url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent('https://news.google.com/rss/headlines/section/topic/WORLD?hl=en-US&gl=US&ceid=US:en') }
+];
+async function fetchText(url, ms = 15000) {
+  const ctrl = new AbortController();
+  const id = setTimeout(() => ctrl.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ctrl.signal });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.text();
+  } finally { clearTimeout(id); }
+}
+function cleanTitles(raw) {
+  const seen = new Set(), out = [];
+  for (const t of raw) {
+    const title = String(t || '').replace(/\s+/g, ' ').trim();
+    if (title.length < 10 || seen.has(title)) continue;
+    seen.add(title);
+    out.push(title);
+    if (out.length >= 20) break;
+  }
+  return out;
+}
+function parseRss(xmlText) {
+  const doc = new DOMParser().parseFromString(xmlText, 'text/xml');
+  if (doc.querySelector('parsererror')) throw new Error('XML parse error');
+  return cleanTitles([...doc.querySelectorAll('item > title, entry > title')].map(n => n.textContent));
+}
+function parseRss2Json(jsonText) {
+  const j = JSON.parse(jsonText);
+  if (j.status !== 'ok') throw new Error('rss2json: ' + (j.message || 'error'));
+  return cleanTitles((j.items || []).map(i => i.title));
+}
+function applyNews(titles, label, manual) {
+  const current = text;
+  const wasListed = news.includes(current);
+  news.length = 0;
+  news.push(...titles);
+  if (titles.includes(current)) {
+    cur = titles.indexOf(current);
+  } else if (wasListed && (manual || (!userChoseScene && p < 2))) {
+    const keepP = p;
+    set(titles[0]);
+    p = keepP;
+    needsDraw = true;
+  }
+  // otherwise the current scene keeps playing; the next step uses the new list
+}
+async function refreshNews(manual = false) {
+  for (const src of LIVE_SOURCES) {
+    try {
+      const body = await fetchText(src.url);
+      const titles = src.kind === 'json' ? parseRss2Json(body) : parseRss(body);
+      if (titles.length < 5) throw new Error('only ' + titles.length + ' usable headlines');
+      applyNews(titles, src.label, manual);
+      return true;
+    } catch (_) { /* try the next source; built-in list stays if all fail */ }
+  }
+  return false;
+}
+
+/* ================= go ================= */
+const initial = (params.get('q') || '').trim() || news[0];
+if (params.has('paused') || reducedMotion) playing = false;
+if (params.has('play')) playing = true;
+set(initial);
+requestAnimationFrame(frame);
+refreshNews(false);
+setInterval(() => refreshNews(false), 30 * 60 * 1000);
+</script>
+</body>
+</html>
