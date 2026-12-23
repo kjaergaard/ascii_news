@@ -133,29 +133,44 @@ const hills = () => {
    composed by compose() from understand() slots (tiny NN + rules) using
    shared registries: backdrop() and drawActor(). */
 const SPRITES = {
-  personWalkA: ' o\n/|\\\n/ \\',
-  personWalkB: ' o\n/|\\\n\\|/',
-  personWaveA: '\\o/\n |\n/ \\',
-  personWaveB: '|o/\n |\n/ \\',
-  personCelebrate: '\\o/\n |\n/ \\',
-  personSad: ' (@_@)\n  /|\\',
-  personBigWalkA: '  o  \n /|\\ \n  |  \n / \\ \n/   \\',
-  personBigWalkB: '  o  \n /|\\ \n  |  \n \\|/ \n  \\  ',
-  personBigWaveA: ' \\ o \n  \\|/ \n   |  \n  / \\ \n /   \\',
-  personBigWaveB: '  o/ \n /|\\ \n  |  \n / \\ \n/   \\',
-  personBigCelebrate: '\\ o /\n \\|/ \n  |  \n / \\ \n/   \\',
-  personBigSad: ' (@_@)\n  /|\\ \n  / \\ \n \\ / \n  |  ',
-  personWaveL: '/o|\n |\n/ \\',
-  plane: '  /\\\n>(o)===>\n  \\/',
-  ship: '  |\\\n  | |\n _|_|_\n\\_____/',
-  car: " __[]__\n'-o--o-'",
-  rocket: ' /\\\n |  |\n |()|\n |  |\n/|__|\\',
+  personWalkA: '  ###  \n  (o)  \n /###\\ \n #   # ',
+  personWalkB: '  ###  \n  (o)  \n \\###/ \n  # #  ',
+  personWaveA: '  ### /\n  (o)\\ \n /###\\ \n  # #  ',
+  personWaveB: '  ###\\ \n  (o) /\n /###\\ \n  # #  ',
+  personCelebrate: ' /###\\ \n /(o)\\ \n /###\\ \n #   # ',
+  personSad: '  ###  \n (._.) \n \\###/ \n  ###  ',
+  personBigWalkA: '    #####  \n    (o o)  \n   \\#####/ \n  \\ ##### /\n   ##  ##  \n  ##    ## ',
+  personBigWalkB: '    #####  \n    (o o)  \n   /#####\\ \n  / ##### \\\n    ## ##  \n     # #   ',
+  personBigWaveA: '    ##### /\n    (o o)\\ \n   \\#####/ \n  \\ #####  \n    ## ##  \n    #   #  ',
+  personBigWaveB: '    #####\\ \n    (o o) /\n   \\#####/ \n  \\ #####  \n    ## ##  \n    #   #  ',
+  personBigCelebrate: '  / ##### \\\n   /(o o)\\ \n   \\#####/ \n    #####  \n   ##  ##  \n  ##    ## ',
+  personBigSad: '     ##### \n     (._.) \n   \\#####/ \n   \\#####/ \n    #####  \n     ###   ',
+  personDressWalkA: '    #####  \n   #(o o)# \n   \\#####/ \n   /#####\\ \n  /#######\\\n   #    #  ',
+  personDressWalkB: '    #####  \n   #(o o)# \n   /#####\\ \n   /#####\\ \n  /#######\\\n     # #   ',
+  personDressWaveA: '    ##### /\n   #(o o)\\ \n   \\#####/ \n   /#####\\ \n  /#######\\\n    #  #   ',
+  personDressWaveB: '    #####\\ \n   #(o o) /\n   \\#####/ \n   /#####\\ \n  /#######\\\n    #  #   ',
+  personDressCelebrate: '  / ##### \\\n   /(o o)\\ \n   \\#####/ \n   /#####\\ \n  /#######\\\n   #    #  ',
+  personSuitWalkA: '    #####  \n    (o o)  \n   \\##T##/ \n  \\ ##T## /\n   ##  ##  \n  ##    ## ',
+  personSuitWalkB: '    #####  \n    (o o)  \n   /##T##\\ \n  / ##T## \\\n    ## ##  \n     # #   ',
+  personSuitWaveA: '    ##### /\n    (o o)\\ \n   \\##T##/ \n  \\ ##T##  \n    ## ##  \n    #   #  ',
+  personSuitWaveB: '    #####\\ \n    (o o) /\n   \\##T##/ \n  \\ ##T##  \n    ## ##  \n    #   #  ',
+  personSuitCelebrate: '  / ##### \\\n   /(o o)\\ \n   \\##T##/ \n    ##T##  \n   ##  ##  \n  ##    ## ',
+  personUniformWalkA: '   ######  \n    (o o)__\n   \\##:##/ \n  \\ ##:## /\n   ##  ##  \n  ##    ## ',
+  personUniformWalkB: '   ######  \n    (o o)__\n   /##:##\\ \n  / ##:## \\\n    ## ##  \n     # #   ',
+  personUniformWaveA: '   ###### /\n    (o o)\\_\n   \\##:##/ \n  \\ ##:##  \n    ## ##  \n    #   #  ',
+  personUniformWaveB: '   ######\\ \n    (o o)_/\n   \\##:##/ \n  \\ ##:##  \n    ## ##  \n    #   #  ',
+  personUniformCelebrate: '  /###### \\\n   /(o o)\\_\n   \\##:##/ \n    ##:##  \n   ##  ##  \n  ##    ## ',
+  personWaveL: '/ ###  \n \\(o)  \n /###\\ \n  # #  ',
+  plane: '  |\\          \n  |\\_o_o_o_O>\n   \\________  \n      /       ',
+  ship: '   |-<   ##  \n   |     ##  \n   |#### ##  \n |o_o_o_o_o_o|\n \\________/> ',
+  car: '   _----_   \n  /|####|\\  \n/o--------o\\',
+  rocket: '   /^\\  \n  |   | \n  |(o)| \n  |###| \n /|###|\\',
   heliA: '-|-\n |_|\\\n   --',
   heliB: '\\|/\n |_|\\\n   --',
-  cat: '/\\_/\\\n(o o)\n( ^ )\n \\_/ ',
-  dog: '\\_  _/\n (o o)\n  \\__/',
-  birdA: '  _\n(o)~~\n\\\\__/',
-  birdB: '  _\n(o)~~\n//__/',
+  cat: '     /\\  \n    (o.) \n/  ####| \n| ####|#~',
+  dog: ' /  ___  \n|  \\(o.)\n |#####  \n  #  #    ',
+  birdA: '   //     \n~~####(o)>\n  \\~~~~~  ',
+  birdB: '       ^  \n~~####(o)>\n   \\//    ',
   trophy: ' ___ \n|   |\n|   |\n \\_/\n  |  ',
   camera: '[o--o]\n |##| ',
   pine: ' /\\  \n/##\\ \n#####\n  ||  \n  ||  ',
@@ -165,8 +180,16 @@ const SPRITES = {
   sofa: ' _______\n|       |\n|_______|\n| |   | |',
   table: ' _______\n|_______|\n| |   | |',
   planet: '  .-.\n (o o)\n  \'-\' ',
-  catBig: ' /\\_/\\ \n( o o )\n(  ^  )\n \\___/ \n  | |  ',
-  dogBig: '\\_  _/ \n ( o o )\n  \\___/ \n  /   \\ \n /     \\'
+  catBig: '     /\\ /\\ \n    (  o.) \n /##( ^ )  \n| ###### | \n| ###### #~',
+  dogBig: '  /      ### \n / ##### ####\n| ##### ##o.)\n   ## ## #   \n  ##  ##     ',
+  robotBigWalkA: '    *    \n  ##|##  \n  |o o|  \n \\#####/ \n \\## ##/ \n ##   ## ',
+  robotBigWalkB: '    *    \n  ##|##  \n  |o o|  \n /#####\\ \n / ##  \\ \n   # #   ',
+  monitor: ' ________ \n|        |\n|  ####  |\n|________|\n    ||    \n  ______  ',
+  podium: '        o \n       /  \n  ______  \n   /##\\   \n  |####|  \n _|####|_ ',
+  tower: '  |\\____ \n  | |   |\n  |/|---|\n  | |   |\n  |-|---|\n  | |   |\n /| |    \n_|_|____ ',
+  snowman: '   ###   \n  #####  \n  (o o)> \n/  ###  \\\n|  #o#  |\n /#####\\ \n/#######\\',
+  ball: '  ___  \n /o o\\ \n|  #  |\n \\___/ ',
+  flag: '|-_--_  \n|####\\  \n|####|  \n|####/  \n|       '
 };
 /* Static setting dressing, keyed by setting slot only: [sprite, x, y,
    colour, parallax layer (0 = fixed, 1/2 = scrolls on travel by p)].
@@ -182,6 +205,81 @@ const SETTING_PROPS = {
   night: [['pine', 1, 12, 'd', 0], ['pine', 53, 12, 'd', 0], ['bush', 48, 14, 'd', 1]],
   indoor: [['sofa', 2, 13, 'c', 0], ['table', 46, 14, 'd', 0], ['lamp', 52, 12, 'y', 0]]
 };
+/* Keyword DATA tables selecting wardrobe / nameplates / generic props.
+   Slot + keyword only (no per-topic scenes); drawActor/compose draw them. */
+const WARDROBE = [
+  [/\b(actress|actor|singer|celebrity|film|movie|premiere|superstar)\b|red carpet/i, 'personDress'],
+  [/\b(president|minister|mayor|politician|lawyers?|business\w*|executive|ceo|senator|governor|banker|judge)\b/i, 'personSuit'],
+  [/\b(soldiers?|firefighters?|police\w*|officer|pilot|astronaut|workers?|chef|nurse|sailor|troops?)\b/i, 'personUniform'],
+];
+const wardrobePrefix = () => { for (const [re, pre] of WARDROBE) if (re.test(text)) return pre; return 'personBig'; };
+const LABEL_WORDS = [
+  [/\b(rocket|starship)\b/i, 'ROCKET'], [/\bastronaut\b/i, 'ASTRONAUT'],
+  [/\bfirefighter\b/i, 'FIREFIGHTER'], [/\bsoldier\b/i, 'SOLDIER'],
+  [/\bdoctor\b/i, 'DOCTOR'], [/\bsinger\b/i, 'SINGER'],
+  [/\bactress\b/i, 'ACTRESS'], [/\bactor\b/i, 'ACTOR'],
+  [/\beagle\b/i, 'EAGLE'], [/\bowl\b/i, 'OWL'], [/\b(bird|duck|penguin|seagull)\b/i, 'BIRD'],
+  [/\bcat\b/i, 'CAT'], [/\bdog\b/i, 'DOG'],
+  [/\bairline\b/i, 'AIRLINE'], [/\bplane\b/i, 'PLANE'], [/\bferry\b/i, 'FERRY'],
+  [/\b(ship|boat)\b/i, 'SHIP'], [/\btrain\b/i, 'TRAIN'], [/\bbus\b/i, 'BUS'],
+  [/\bcar\b/i, 'CAR'], [/\brobot\b/i, 'ROBOT'], [/\bpilot\b/i, 'PILOT'],
+  [/\bpolice\b/i, 'POLICE'], [/\bchef\b/i, 'CHEF'],
+];
+let lastActor = null; // {cx, top} of the primary actor, recorded by drawActor
+function drawNameplate() {
+  if (!lastActor) return;
+  for (const [re, lab] of LABEL_WORDS) if (re.test(text)) {
+    put(Math.round(lastActor.cx - lab.length / 2), lastActor.top - 2, lab,
+      slots && slots.setting === 'stage' ? 'y' : 'n');
+    return;
+  }
+}
+const PROP_RULES = [
+  { match: /\b(markets?|stocks?|shares?|prices?|inflation|economy|economic|banks?|tariffs?)\b|jobs report/i, prop: 'chart' },
+  { match: /\b(login|log in|sign in|signed in|outage|online|website|web site|apps?)\b/i, prop: 'screen' },
+  { match: /\b(elections?|vote|voting|summit|president|minister|mayor|speech|address)\b/i, prop: 'podium', when: sl => sl.actor === 'person' || (sl.actor === 'animal' && !/\b(cat|dog|puppy|bird|eagle|owl|duck|penguin|seagull|fox|wolf|bear|rabbit|horse|cow|pig|sheep|goat|deer|mouse|rat|fish|whale)\b/i.test(text)) },
+  { match: /\b(rocket|starship)\b/i, prop: 'tower', when: sl => sl.actor === 'air' },
+  { match: null, prop: 'snowman', when: sl => sl.setting === 'snow' },
+  { match: null, prop: 'ball', when: sl => sl.actor === 'person' && sl.action === 'celebrate' },
+];
+const PROP_DRAW = {
+  chart() {
+    const down = /\b(fall|falls|fell|falling|drop|drops|dropped|dropping|crash\w*|plung\w*|slid\w*|declin\w*|down)\b/i.test(text);
+    const up = /\b(rise|rises|rose|rising|climb\w*|soar\w*|gain\w*|rally\w*|jump\w*)\b/i.test(text);
+    const falling = down && !up, c = falling ? 'r' : up ? 'g' : 'y';
+    put(2, 5, '-'.repeat(16), 'd'); put(2, 13, '-'.repeat(16), 'd');
+    for (let y = 5; y <= 13; y++) put(2, y, '|', 'd');
+    const g = ease(p / 6), pat = falling || up ? [1, 2, 4, 6] : [3, 2, 4, 3];
+    [4, 7, 10, 13].forEach((bx, i) => {
+      const h = Math.max(1, Math.round(pat[i] * g));
+      for (let r = 0; r < h; r++) put(bx, falling ? 6 + r : 12 - r, '##', c);
+    });
+    put(16, falling ? 12 : 6, falling ? 'v' : '^', c);
+  },
+  screen() {
+    const x = 8, y = 11;
+    put(x, y, SPRITES.monitor, 'n');
+    if (p < 3) { const n = Math.round(ease(p / 3) * 6); put(x + 2, y + 1, '#'.repeat(n) + '.'.repeat(6 - n), 'c'); }
+    else if (p < 7.5) { put(x + 2, y + 1, 'ERROR', 'r'); put(x + 2 + (t % 4 < 2 ? 0 : 1), y + 2, t % 8 < 4 ? '! !' : '!!!', 'r'); }
+    else { put(x + 1, y + 1, 'BACK ON', 'g'); put(x + 1, y + 2, t % 12 < 6 ? '_' : ' ', 'g'); }
+  },
+  podium() { put(24, 11, SPRITES.podium, 'n'); },
+  tower() { put(14, 9, SPRITES.tower, 'd'); },
+  snowman() { put(44, 10, SPRITES.snowman, 'n'); },
+  ball() { // mirrors the celebrate sweep in drawActor('person')
+    const cyc = (t % 96) / 96, sweep = cyc < .5 ? cyc * 2 : 2 - cyc * 2;
+    const ax = 20 + Math.round(sweep * 12), ay = 12 + (t % 6 < 3 ? 0 : -2);
+    put(ax + 11, ay + 1 + Math.round(Math.sin(t / 2)), SPRITES.ball, 'y');
+  },
+};
+function activeProp(sl) {
+  for (const r of PROP_RULES) {
+    if (r.when && !r.when(sl)) continue;
+    if (r.match && !r.match.test(text)) continue;
+    return r.prop;
+  }
+  return null;
+}
 function backdrop(setting) {
   switch (setting) {
     case 'coast':
@@ -253,13 +351,15 @@ function drawActor(kind, action, anchor) {
           + (action === 'rise' ? -Math.round(ease(p / 6) * 3) : action === 'fall' ? Math.round(ease(p / 7) * 2) : 0);
       }
       const wave = action === 'wave' || action === 'meet' || (slots && slots.setting === 'stage');
+      const wp = big ? wardrobePrefix() : 'personBig'; // primary only; anchored/meet keep small sprites
       const pose = action === 'shake' ? (big ? SPRITES.personBigSad : SPRITES.personSad)
-        : celebrate ? (big ? SPRITES.personBigCelebrate : SPRITES.personCelebrate)
-        : wave ? (big ? (t % 6 < 3 ? SPRITES.personBigWaveA : SPRITES.personBigWaveB)
+        : celebrate ? (big ? SPRITES[wp + 'Celebrate'] : SPRITES.personCelebrate)
+        : wave ? (big ? SPRITES[wp + (t % 6 < 3 ? 'WaveA' : 'WaveB')]
           : anchor ? SPRITES.personWaveL : (t % 6 < 3 ? SPRITES.personWaveA : SPRITES.personWaveB))
-        : (big ? (t % 4 < 2 ? SPRITES.personBigWalkA : SPRITES.personBigWalkB)
+        : (big ? SPRITES[wp + (t % 4 < 2 ? 'WalkA' : 'WalkB')]
           : (t % 4 < 2 ? SPRITES.personWalkA : SPRITES.personWalkB));
       put(ax + (action === 'shake' ? (t % 4 < 2 ? 2 : -2) : 0), ay, pose, slots && slots.setting === 'stage' ? 'y' : 'n');
+      lastActor = { cx: ax + (big ? 5 : 3), top: ay };
       if (celebrate && !anchor) {
         burst(ax + 2, ay - 1, (p - 4) % 1.5, 'y');
         if (live && p < 4.4) emit(ax + 2, ay, 3, 'y', '*', 4, -6, 4);
@@ -271,12 +371,14 @@ function drawActor(kind, action, anchor) {
         const y = p < 6 ? -8 + 17 * ease(p / 6) : 9;
         const x = 27 + (p > 6.3 ? Math.round(Math.sin(t / 3)) : 0);
         put(x, y, SPRITES.rocket, '');
+        lastActor = { cx: x + 4, top: y };
         if (p < 6.3) put(x + 1, y + 5, t % 2 ? '\\##/\n \\/' : '(##)\n ||', 'r');
         if (p < 6.3 && live) emit(x + 3, y + 5, 4, p % .2 < .1 ? 'y' : 'r', '*', 3, -9, 2);
         if (p > 7 && p < 9 && live && rng() < .15) emit(8 + rng() * 44, 3 + rng() * 5, 18, 'ymgc'[rng() * 4 | 0], '*', 6);
       } else {
         const x = -8 + 68 * ease(p / 9);
         put(x, 5 + Math.round(Math.sin(t / 3)), SPRITES.plane, 'n');
+        lastActor = { cx: x + 8, top: 5 + Math.round(Math.sin(t / 3)) };
         put(x - 3, 6 + Math.round(Math.sin(t / 3)), '. .', 'd');
       }
       break;
@@ -286,7 +388,8 @@ function drawActor(kind, action, anchor) {
       const x = action === 'travel' ? -4 + 52 * ease(p / 8) : 19 + Math.round(sweep * 14);
       const y = 12 + (action === 'rise' ? -Math.round(ease(p / 6) * 3) : 0)
         + (action === 'celebrate' && p > 4 ? (t % 6 < 3 ? 0 : -2) : 0);
-      put(x, y, '[o_o]\n/|#|\\\n |#| \n | | \n ' + (t % 4 < 2 ? 'd b' : 'q p'), 'm');
+      put(x, y, t % 4 < 2 ? SPRITES.robotBigWalkA : SPRITES.robotBigWalkB, 'm');
+      lastActor = { cx: x + 4, top: y };
       put(x + 2, y - 1, t % 4 < 2 ? '*' : '.', 'r');
       if (action === 'celebrate' && p > 4) burst(x + 2, y - 1, (p - 4) % 1.5, 'm');
       break;
@@ -294,15 +397,21 @@ function drawActor(kind, action, anchor) {
     case 'heli': {
       const x = (t * 2) % 72 - 6;
       put(x, 3, t % 2 ? SPRITES.heliA : SPRITES.heliB, 'c');
+      lastActor = { cx: x + 2, top: 3 };
       break;
     }
     case 'sea': {
       const x = 50 - 46 * ease(p / 9);
       put(x, 12 + (t % 4 < 2 ? 0 : 1), SPRITES.ship, 'n');
+      lastActor = { cx: x + 8, top: 12 + (t % 4 < 2 ? 0 : 1) };
       break;
     }
     case 'land':
-      for (let i = 0; i < 3; i++) put(((p * 7 * (1 + (i % 2) * .5)) + i * 19) % 76 - 12, 13 + (i % 2) * 2, SPRITES.car, 'ymr'[i]);
+      for (let i = 0; i < 3; i++) {
+        const lx = ((p * 7 * (1 + (i % 2) * .5)) + i * 19) % 76 - 12, ly = 13 + (i % 2) * 2;
+        put(lx, ly, SPRITES.car, 'ymr'[i]);
+        if (i === 1) lastActor = { cx: lx + 6, top: ly };
+      }
       break;
     case 'animal': {
       const species = /\bcat\b/i.test(text) ? 'cat' : /\bdog\b/i.test(text) ? 'dog' : /\b(bird|eagle|owl|duck|penguin|seagull)\b/i.test(text) ? 'bird' : 'cat';
@@ -312,7 +421,8 @@ function drawActor(kind, action, anchor) {
       const cyc = (t % 96) / 96, sweep = cyc < .5 ? cyc * 2 : 2 - cyc * 2;
       const gx = action === 'travel' ? -4 + 52 * ease(p / 8) : 15 + Math.round(sweep * 22);
       const gy = (species === 'bird' ? 8 : 13) + hop;
-      put(gx, gy, spr, 'n');
+      put(gx, gy, spr, 'n'); // primary animal: catBig/dogBig (birdA/B frames)
+      lastActor = { cx: gx + 5, top: gy };
       if (celebrate) burst(gx + 3, gy - 1, (p - 4) % 1.5, 'y');
       break;
     }
@@ -321,6 +431,7 @@ function drawActor(kind, action, anchor) {
         const hop = (t + i * 3) % 8 < 4 ? 1 : 0;
         put(3 + i * 15, 14 - hop, action === 'celebrate' && p > 4 ? SPRITES.personCelebrate : SPRITES.personWalkA, 'm');
       }
+      lastActor = { cx: 33, top: 13 };
       break;
     case 'object': {
       const land = '  ##   ###  #    ####   ##  ';
@@ -330,6 +441,7 @@ function drawActor(kind, action, anchor) {
         put(30 - half, 6 + j, '(' + (land + land).slice((t / 3 + j * 7 | 0) % land.length).slice(0, half * 2 - 1).replace(/ /g, '.') + ')', j % 2 ? 'g' : 'c');
       }
       put(20, 12, "   '-._     _.-'\n       '---'", 'c');
+      lastActor = { cx: 30, top: 4 };
       break;
     }
   }
@@ -352,10 +464,26 @@ function compose() {
     if (sl.actor === 'air' && (sl.setting === 'stage' || sl.setting === 'indoor')) sl = { ...sl, setting: 'city' };
     if (sl.actor === 'sea' && ['snow', 'forest', 'stage', 'indoor', 'night'].includes(sl.setting)) sl = { ...sl, setting: 'coast' };
     if (sl.actor === 'animal' && sl.setting === 'space') sl = { ...sl, setting: 'forest' };
+    // Screen/chart/podium props imply a person; an 'animal' actor with no
+    // animal keyword in the headline is steer noise, not a subject.
+    const prop0 = activeProp(sl);
+    const animalRe = SLOT_RULES.actor.find(([v]) => v === 'animal')[1];
+    if (['screen', 'podium', 'chart'].includes(prop0) && sl.actor === 'animal' && !animalRe.test(text.toLowerCase()))
+      sl = { ...sl, actor: 'person' };
+    if (prop0 === 'screen') sl = { ...sl, setting: 'indoor' };
   }
   backdrop(sl.setting);
-  drawActor(sl.actor, sl.action, null);
-  if (sl.action === 'meet') {
+  const prop = activeProp(sl);
+  if (prop === 'podium') {
+    // Speech/election: person raised behind the podium (anchor ay=8).
+    PROP_DRAW.podium();
+    drawActor('person', sl.action, { x: 26, y: 8 });
+  } else {
+    if (prop) PROP_DRAW[prop]();
+    drawActor(sl.actor, sl.action, null);
+  }
+  if (sl.urgency <= 0.65) drawNameplate();
+  if (sl.action === 'meet' && prop !== 'podium') {
     // Second figure faces the primary (fixed at x=20 in drawActor); the
     // speech dots alternate deterministically with t.
     drawActor('person', 'wave', { x: 33, y: 13 });
