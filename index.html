@@ -188,7 +188,7 @@ const S = {
     }
     if (live && p > 2 && p < 2.3) emit(Math.round(x) + 4, ballY, 4, 'n', '*', 4, 2);
   }],
-  game: [/aula|school|login|sign in|xbox|playstation|\bgame\b|gaming|outage|internet|hack|breach|server/i, () => {
+  game: [/aula|school|login|sign in|xbox|playstation|roblox|\bgame\b|gaming|outage|internet|hack|breach|server/i, () => {
     const bad = p > 3 && p < 7.5;
     put(17, 3, ' ________________________\n|                        |\n|                        |\n|                        |\n|                        |\n|________________________|\n          _|  |_', 'c');
     if (p < 3) {
@@ -208,7 +208,7 @@ const S = {
     put(47, 13, '[+  o o]', 'm');
     hills();
   }],
-  money: [/bitcoin|crypto|market|stock|shares?|\bprice|\bprices\b|trade|econom|bank|inflation|interest rate|\boil\b|dollar|euro|billion|consumer|\bbudget\b|\btax\b/i, () => {
+  money: [/bitcoin|crypto|box office|\bmarkets?\b|\bstocks?\b|shares?\b|\bprice|\bprices\b|econom|bank|inflation|interest rate|\boil\b|dollars?|\beuros?\b|billion|consumer|\bbudget\b|\btax\b/i, () => {
     const down = /fall|fell|drop|declin|down|lower|slid/i.test(text), c = down ? 'r' : 'g';
     let tx = 5, ty = 10;
     for (let i = 0; i < 10; i++) {
@@ -235,7 +235,20 @@ const S = {
     if (p > 6) put(x + 1, 11, '...', 'y');
     hills();
   }],
-  health: [/ebola|health|virus|hospital|outbreak|vaccine|disease|cancer|patients?|doctors?|medical/i, () => {
+  serious: [/kill|dead|death|dies|\bwar\b|crash|quake|earthquake|fire|strike|bomb|shoot|attack|trapped|insecurity|shooter|missile|\bmine\b|miners|landslide|threaten|military|fighters|troops|invasion|hostage|murder|terror/i, () => {
+    hills();
+    const on = t % 6 < 3;
+    put(2, 3, on ? '(@)' : '( )', 'r');
+    put(53, 3, on ? '( )' : '(@)', 'r');
+    const hx = (t * 2) % 72 - 6;
+    put(hx, 3, (t % 2 ? '-|-' : '\\|/') + '\n |_|\\\n   --', 'c');
+    const rr = 1 + (t / 3) % 6;
+    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; put(30 + Math.cos(a) * rr * 1.7, 10 + Math.sin(a) * rr * .7, '.', 'r'); }
+    put(29, 10, '*', 'r');
+    if (p > 2 && t % 8 < 6) put((W - 8) / 2, 5, 'BREAKING', 'r');
+    put(8 + (t % 2), 15, '\\/\\/\\/', 'd');
+  }],
+  health: [/ebola|health|virus|hospitals?\b|outbreak|vaccine|disease|cancer|patients?|doctors?|medical/i, () => {
     const sun = ease(p / 5);
     put(46, 13 - 11 * sun, ' \\ | /\n-- O --\n / | \\', 'y');
     put(20, 8, '     _[+]_\n    |     |\n ___|  _  |___\n|[] | | | | []|\n|___|_|_|_|___|', 'c');
@@ -247,7 +260,7 @@ const S = {
     if (p > 6) { put(22, 3, 'ALL CLEAR SOON', 'g'); burst(8, 4, p - 6, 'm'); burst(30, 5, p - 7, 'y'); }
     hills();
   }],
-  weather: [/storm|snow|rain|flood|weather|christmas|holiday|heatwave|heat wave|drought|hurricane|typhoon|wildfire/i, () => {
+  weather: [/\bstorms?\b|\bsnow|\brain(?:s|ing)?\b|\bfloods?\b|\bweather\b|heatwave|heat wave|\bdrought\b|hurricane|typhoon|wildfire/i, () => {
     for (let i = 0; i < 45; i++) put((i * 17 + Math.sin(t / 8 + i) * 2 + W) % W, (i * 5 + t / 3) % 17, i % 3 ? '.' : '*', 'c');
     put(25, 7, '    *\n   /o\\\n  /  o\\\n /o    \\\n/___o___\\\n   |_|', 'g');
     put(29, 7, t % 6 < 3 ? '*' : '+', 'y');
@@ -256,7 +269,7 @@ const S = {
     if (t % 36 < 12) burst(31, 6, (t % 36) / 12, 'y');
     hills();
   }],
-  traffic: [/\bcars?\b|traffic|train|bridge|recall|airbag|airport|flights?|\bplane\b|railway|motorway|evacuat/i, () => {
+  traffic: [/\bcars?\b|traffic|\btrains?\b|bridge|recall|airbag|airports?|\bairlines?\b|aircraft|\bplane\b|railway|motorway|evacuat/i, () => {
     put(8, 6, '|\\                                        /|\n| \\__________________________________ __/ |', 'c');
     put(30, 5, t % 4 < 2 ? '*' : '.', 'y');
     for (let i = 0; i < 4; i++) put((t * (1 + i % 2 * .5) + i * 19) % 76 - 12, 13 + i % 2 * 2, " __[]__\n'-o--o-'", 'ymrg'[i]);
@@ -264,7 +277,7 @@ const S = {
     for (let i = 0; i < 25; i++) put(i * 23 % W, (i * 5 + t / 3) % 12, '.', 'c');
     hills();
   }],
-  politics: [/election|vote|voting|ballot|president|prime minister|parliament|senate|lawmakers|congress|government|summit|minister|trump|security council|secretary-general|\bUN\b|talks|negotiat|diplom/i, () => {
+  politics: [/election|vote|voting|ballot|president|prime minister|parliament|senate|lawmakers|congress|government|summit|minister|trump|security council|secretary-general|\bUN\b|talks|negotiat|diplom|\bpm\b|ousted|protests?|tensions?/i, () => {
     const fw = t % 4 < 2;
     put(7, 3, fw ? '|\n|##\n|##\n|#_\n|' : '|\n|#_\n|##\n|##\n|', 'r');
     put(50, 3, fw ? '|\n##|\n##|\n_##|\n|' : '|\n_##|\n##|\n##|\n|', 'c');
@@ -285,19 +298,6 @@ const S = {
     const w = ballot ? 'COUNTING VOTES' : /summit/i.test(text) ? 'WORLD SUMMIT' : 'AT THE PODIUM';
     if (p > 3) put((W - w.length) / 2, 4, w, 'y');
     hills();
-  }],
-  serious: [/kill|dead|death|dies|\bwar\b|crash|quake|earthquake|fire|strike|bomb|shoot|attack|trapped|insecurity|shooter|missile|\bmine\b|miners|landslide|threaten|military|fighters|troops|invasion|hostage|murder|terror/i, () => {
-    hills();
-    const on = t % 6 < 3;
-    put(2, 3, on ? '(@)' : '( )', 'r');
-    put(53, 3, on ? '( )' : '(@)', 'r');
-    const hx = (t * 2) % 72 - 6;
-    put(hx, 3, (t % 2 ? '-|-' : '\\|/') + '\n |_|\\\n   --', 'c');
-    const rr = 1 + (t / 3) % 6;
-    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; put(30 + Math.cos(a) * rr * 1.7, 10 + Math.sin(a) * rr * .7, '.', 'r'); }
-    put(29, 10, '*', 'r');
-    if (p > 2 && t % 8 < 6) put((W - 8) / 2, 5, 'BREAKING', 'r');
-    put(8 + (t % 2), 15, '\\/\\/\\/', 'd');
   }],
   other: [/./, () => globe()]
 };
