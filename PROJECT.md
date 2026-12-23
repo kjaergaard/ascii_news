@@ -8,8 +8,8 @@ it auto-plays, advances every 10 seconds, and refreshes its news by itself.
 
 | File | Job |
 |---|---|
-| `index.html` | The whole app: page shell, tiny-NN inference (`nnFeatures`/`nnPredict`), slot rules (`understand`), generic animation engine (`backdrop`, `drawActor`, `compose`), feed fetching/render loop, embedded NN weights (one ~66 KB line between the `NN_WEIGHTS` markers). Ships with `const news=[]` — headlines are fetched, never baked into the repo file. |
-| `train_nn.py` | Trains the slot network (hashing features → 48-unit hidden layer → actor/setting/action/urgency heads) on synthetic word-bank headlines with NumPy/Adam, quantizes to int8, embeds weights into `index.html` and writes `nn-weights.json` sidecar. Run: `py -3.14 train_nn.py`. |
+| `index.html` | The whole app: page shell, tiny-NN inference (`nnFeatures`/`nnPredict`; stopword-filtered, IDF-weighted hashed features), slot rules (`understand`), generic animation engine (`backdrop`, `drawActor`, `compose`; big primary sprites + `SETTING_PROPS`), feed fetching/render loop, embedded NN weights (one ~195 KB line between the `NN_WEIGHTS` markers). Ships with `const news=[]` — headlines are fetched, never baked into the repo file. |
+| `train_nn.py` | Trains the slot network (2048-dim hashing features with stopwords + IDF → 64-unit hidden layer → actor/setting/action/urgency heads) on synthetic word-bank headlines plus silver-labelled live feed headlines fetched at train time, with NumPy/Adam; quantizes to int8 (with `idf`/`stopwords` in the payload), embeds weights into `index.html` and writes `nn-weights.json` sidecar. Run: `py -3.14 train_nn.py`. |
 | `update-news.js` | Fetches the 9 feeds in parallel, dedupes/interleaves to 60 headlines, writes the generated list into `index.html`. Run by GitHub Actions every 6 hours (`--once`, into the deploy artifact only) or locally as a daemon. Do not commit a locally generated list back — the repo file stays empty. |
 | `.github/workflows/update.yml` | Every 6 hours (cron `17 */6 * * *` UTC), on push to `main`, or manually: run `update-news.js --once`, deploy `index.html` to GitHub Pages. |
 | `AGENTS.md` | Working rules for agents on this project. Read it first. |
@@ -24,18 +24,21 @@ it auto-plays, advances every 10 seconds, and refreshes its news by itself.
    visible again after 10+ minutes. If every fetch fails, the placeholder
    stays (the deployed artifact carries a list baked by Actions every 6h).
 2. `understand(headline)` extracts slots — actor, setting, action, urgency —
-   from the tiny embedded neural network, merged with dictionary rules:
-   explicit actor/setting keyword hits win (near-certain), the NN leads on
-   action and fills gaps at confidence ≥ 0.6. Death/violence words force
-   urgency > 0.65, which routes to the BREAKING treatment (helicopter,
-   sirens, pulsing rings) regardless of other slots.
+   from the tiny embedded neural network (2048 hashed features, stopwords
+   removed, IDF-weighted; JS mirrors `train_nn.py` exactly), merged with
+   dictionary rules: explicit actor/setting keyword hits win (near-certain),
+   the NN leads on action and fills gaps at confidence ≥ 0.6. Death/violence
+   words force urgency > 0.65, which routes to the BREAKING treatment
+   (helicopter, sirens, pulsing rings) regardless of other slots.
 3. `compose()` renders every headline the same way: a backdrop by setting
-   (city/coast/forest/snow/stage/space/night/indoor), an actor sprite with
-   motion by action (glide/wave/celebrate/rise/fall/shake/meet), urgency
-   effects when applicable. Celebrities are person + stage (red carpet,
-   cameras, waving); animals/vehicles/robots/groups come from the same
-   actor registry. Per-headline randomness is seeded by headline hash, so
-   paused frames are stable.
+   (city/coast/forest/snow/stage/space/night/indoor) plus `SETTING_PROPS`
+   foreground pieces, a large primary actor sprite with motion by action
+   (patrol/glide/wave/celebrate/rise/fall/shake/meet, backdrop parallax on
+   travel), urgency effects when applicable. Celebrities are person + stage
+   (red carpet, cameras, waving); animals/vehicles/robots/groups come from
+   the same actor registry. Per-headline randomness is seeded by headline
+   hash, so paused frames are stable; static prop placement is a pure
+   function of setting (no rng), particles only move while playing.
 4. Invisible input only: Space = pause/play, ←/→ = previous/next headline,
    R = restart + force news refresh, F or double-click = fullscreen.
    URL params: `?q=<headline>&at=<seconds>&paused=1` for a frozen frame.
@@ -58,23 +61,25 @@ it auto-plays, advances every 10 seconds, and refreshes its news by itself.
 
 ## Checking changes
 
-- Trainer: `py -3.14 train_nn.py` prints held-out accuracy per head
-  (synthetic distribution; urgency is noisy by design).
+- Trainer: `py -3.14 train_nn.py` prints synthetic held-out accuracy plus
+  silver held-out accuracy on explicitly-labelled real headlines (small n —
+  indicative only; urgency is noisy by design).
 - Browser: open `index.html`, wait for the list to fill (`news.length` in
   devtools console → 60), step with → and confirm scenes change; test
   offline understanding via `understand('...')` in the console.
 - Ad-hoc Playwright checks were used during development (kept outside the
-  repo in `%LOCALAPPDATA%\Temp\opencode\ascii-test\`); there is no permanent
-  test suite yet.
+  repo in `%LOCALAPPDATA%\Temp\opencode\ascii-test\`, latest:
+  `test_slots_v2.py` — slot distribution, understanding probes, motion
+  diffs, offline check); there is no permanent test suite yet.
 
 ## Unfinished / next candidates
 
 - **Push pending:** local commits ahead of GitHub (see `git log`) deploy
   only on push to `main`.
-- **`index.html` is ~735 lines** (over the 300-line guideline): split
-  candidate — engine (sprites/backdrop/drawActor/compose) and NN
-  (features/inference/rules) into their own JS files; the deploy workflow
-  then has to copy them into the site artifact too.
+- **`index.html` is ~800 lines and `train_nn.py` ~640** (over the 300-line
+  guideline): split candidates — engine (sprites/backdrop/drawActor/compose)
+  and NN (features/inference/rules) into their own JS files (workflow then
+  copies them too); trainer dataset/model/export into separate modules.
 - **Permanent tests:** promote the ad-hoc Playwright checks into a
   `tests/` script in the repo (classification probes, motion diffs,
   offline slots).
