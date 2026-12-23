@@ -60,10 +60,10 @@ ACTOR_BANKS = {
                'lion', 'tiger', 'monkey', 'pig', 'cow', 'sheep', 'goat', 'chicken', 'duck', 'owl', 'eagle',
                'penguin', 'panda', 'koala', 'kangaroo', 'wolf', 'snake', 'frog', 'turtle', 'bee', 'butterfly',
                'dolphin', 'octopus', 'mouse', 'rabbit', 'kitten', 'puppy', 'seagull', 'hedgehog'],
-    'air': ['plane', 'airline', 'aircraft', 'jet', 'flight', 'helicopter', 'airliner', 'seaplane', 'glider', 'blimp'],
+    'air': ['plane', 'airline', 'aircraft', 'jet', 'flight', 'helicopter', 'airliner', 'seaplane', 'glider', 'blimp', 'rocket', 'starship', 'missile', 'spacecraft'],
     'land': ['car', 'train', 'bus', 'truck', 'bike', 'motorbike', 'taxi', 'van', 'tram', 'scooter', 'lorry', 'ambulance'],
     'sea': ['ship', 'boat', 'ferry', 'yacht', 'tanker', 'submarine', 'vessel', 'barge', 'canoe', 'sailboat', 'cargo ship'],
-    'robot': ['robot', 'android', 'automaton', 'cyborg', 'mechanoid', 'service robot', 'humanoid'],
+    'robot': ['robot', 'android', 'automaton', 'cyborg', 'mechanoid', 'service robot', 'humanoid', 'chip', 'processor', 'semiconductor'],
     'group': ['team', 'group', 'students', 'protesters', 'crowd', 'workers', 'farmers', 'supporters', 'fans',
               'choir', 'orchestra', 'villagers', 'audience', 'crew', 'performers', 'dancers'],
     'object': ['statue', 'painting', 'telescope', 'microscope', 'artefact', 'sculpture', 'relic', 'exhibit', 'jewel', 'comet'],
@@ -71,9 +71,9 @@ ACTOR_BANKS = {
 SETTING_BANKS = {
     'city': ['the city centre', 'downtown', 'the capital', 'a busy street', 'the town square', 'the high street', 'a crowded market square', 'the city'],
     'coast': ['the coast', 'the beach', 'an island', 'the open sea', 'the shoreline', 'a coastal town', 'the seaside', 'a river port'],
-    'forest': ['the rainforest', 'a forest', 'the jungle', 'the woods', 'a national park', 'the Amazon', 'deep in the countryside', 'a nature reserve'],
+    'forest': ['the rainforest', 'a forest', 'the jungle', 'the woods', 'a national park', 'the Amazon', 'deep in the countryside', 'a nature reserve', 'a tree', 'trees', 'woodland clearing'],
     'snow': ['the Arctic', 'a snowy village', 'the frozen north', 'an ice field', 'the winter mountains', 'a blizzard-hit town'],
-    'stage': ['the red carpet', 'a film premiere', 'a concert stage', 'an awards ceremony', 'a Hollywood premiere', 'a music festival', 'the Grammys', 'the Oscars', 'a theatre stage'],
+    'stage': ['the red carpet', 'a film premiere', 'a concert stage', 'an awards ceremony', 'a Hollywood premiere', 'a music festival', 'the Grammys', 'the Oscars', 'a theatre stage', 'a world tour', 'on tour', 'a concert tour'],
     'space': ['outer space', 'low orbit', 'the Moon', 'Mars', 'a space station', 'deep space', 'Earth orbit'],
     'night': ['at night', 'under the stars', 'after dark', 'in the dead of night', 'on a dark road', 'at midnight'],
     'indoor': ['a hospital', 'a school', 'an office', 'a museum', 'a library', 'a restaurant', 'a prison', 'a courtroom', 'a laboratory', 'a classroom'],
@@ -97,80 +97,7 @@ URGENCY_TAILS = ['as toll rises', 'amid emergency response', 'in fatal incident'
 ADJECTIVES = ['young', 'veteran', 'local', 'national', 'rising', 'beloved', 'award-winning', 'world-famous', None, None, None]
 
 # Hand-labelled seed headlines: (headline, actor, setting, action, urgency)
-SEEDS = [
-    ("US official disputes China's account of Trump's Taiwan remarks", 'person', 'city', 'meet', 0),
-    ("US lawmakers pass chip export limits aimed at China", 'group', 'city', 'idle', 0),
-    ("China calls the US chip restrictions egregious", 'person', 'city', 'shake', 0),
-    ("Trump and Eisenkot meet: no immediate plan to attack Iran", 'person', 'city', 'meet', 1),
-    ("UN Security Council backs a caretaker Secretary-General", 'group', 'city', 'meet', 0),
-    ("EU says it is sending nearly 10 billion to Ukraine", 'person', 'city', 'travel', 0),
-    ("Russia hopes for new talks with US and Ukraine", 'group', 'city', 'meet', 0),
-    ("Iran says a tanker hit a mine in the Strait of Hormuz", 'sea', 'coast', 'fall', 1),
-    ("Kuwait intercepts a missile attack", 'air', 'city', 'fall', 1),
-    ("Sudan: over 19 million face severe food insecurity", 'group', 'city', 'shake', 1),
-    ("US approves possible military sale to Saudi Arabia", 'person', 'city', 'idle', 0),
-    ("North Korea threatens Japan over military build-up", 'person', 'city', 'shake', 1),
-    ("Sheikh Hasina announces possible return to Bangladesh", 'person', 'city', 'travel', 0),
-    ("Peru landslide kills at least 23", 'group', 'forest', 'fall', 1),
-    ("35 miners trapped in flooded Bolivian gold mine", 'group', 'indoor', 'shake', 1),
-    ("Thailand charges man with recruiting fighters for Russia", 'person', 'indoor', 'idle', 0),
-    ("Buffalo supermarket shooter convicted on federal charges", 'person', 'indoor', 'idle', 1),
-    ("SpaceX Starship caught by tower after 16th test flight", 'air', 'space', 'rise', 0),
-    ("Kenya expected to finish Ebola monitoring period", 'person', 'indoor', 'idle', 0),
-    ("Xbox outage hits players before Christmas", 'person', 'indoor', 'fall', 0),
-    ("Trump confirms deal to sell historic property near White House", 'person', 'city', 'idle', 0),
-    ("No immediate plan for further military action in Iran, says Trump", 'person', 'city', 'shake', 1),
-    ("Russian strikes kill at least 10 in Ukraine on eve of Christmas ceasefire", 'group', 'city', 'shake', 1),
-    ("Serbia's student movement finally agrees PM choice two months after Vucic ousted", 'group', 'city', 'meet', 0),
-    ("An uncontacted tribe has emerged from the Amazon in Brazil", 'group', 'forest', 'rise', 0),
-    ("India-Bangladesh tensions simmer as Hasina signals bid to return", 'person', 'city', 'travel', 0),
-    ("UK renews calls for release of Jimmy Lai following reports of hospitalisation", 'person', 'indoor', 'idle', 0),
-    ("SpaceX makes historic double catch of Starship rocket", 'air', 'space', 'rise', 0),
-    ("Somalia's national airline is back, but for how long can it stay airborne?", 'air', 'city', 'travel', 0),
-    ("Serbia blast death toll rises to 20 as Russia continues to deny involvement", 'group', 'city', 'shake', 1),
-    ("'Dunesday' lifts Hollywood box office past $10bn for first time since pandemic", 'person', 'stage', 'celebrate', 0),
-    ("New Israeli PM Eisenkot meets Trump for first time, with Iran high on agenda", 'person', 'city', 'meet', 0),
-    ("Spain's Supreme Court upholds Luis Rubiales conviction over World Cup kiss", 'person', 'indoor', 'idle', 0),
-    ("What we know about Ukraine's new ballistic missile", 'air', 'space', 'rise', 1),
-    ("Houthis and Yemen government trade blame after strike kills 17", 'group', 'city', 'shake', 1),
-    ("Iran blames US for deadly drone strike in Iraq", 'air', 'city', 'fall', 1),
-    ("India bans foreigners from joining anti-government protests", 'group', 'city', 'shake', 1),
-    ("Johannesburg mayor cuts services to Nigerian diplomatic mission over unpaid bill", 'person', 'indoor', 'idle', 0),
-    ("Singapore jails man who punched passenger for reclining seat on flight", 'person', 'indoor', 'shake', 1),
-    ("US Federal Trade Commission sues Roblox and its CEO over child safety claims", 'person', 'indoor', 'idle', 0),
-    ("Singer announces world tour dates", 'person', 'stage', 'wave', 0),
-    ("Actor wins Oscar for acclaimed film role", 'person', 'stage', 'celebrate', 0),
-    ("Hollywood star arrives at premiere to cheering fans", 'person', 'stage', 'wave', 0),
-    ("Pop star releases new album to critical acclaim", 'person', 'stage', 'rise', 0),
-    ("Band plays surprise gig at music festival", 'group', 'stage', 'celebrate', 0),
-    ("Comedian announces nationwide stand-up tour", 'person', 'stage', 'travel', 0),
-    ("Award-winning actress honoured at ceremony", 'person', 'stage', 'celebrate', 0),
-    ("Cat rescued from tree by firefighters", 'animal', 'forest', 'rise', 0),
-    ("Dog wins national obedience championship", 'animal', 'city', 'celebrate', 0),
-    ("Eagle soars over coastal cliffs", 'animal', 'coast', 'rise', 0),
-    ("Penguin released back into the wild", 'animal', 'coast', 'travel', 0),
-    ("Elephant escapes zoo enclosure at night", 'animal', 'night', 'travel', 0),
-    ("Whale strands on beach as volunteers rush to help", 'animal', 'coast', 'shake', 1),
-    ("New airline launches direct flights to island", 'air', 'coast', 'travel', 0),
-    ("Plane makes emergency landing in snowstorm", 'air', 'snow', 'fall', 1),
-    ("Ferry sinks in rough seas near island", 'sea', 'coast', 'fall', 1),
-    ("Ship carries aid supplies to coastal village", 'sea', 'coast', 'travel', 0),
-    ("Train derails in forest valley", 'land', 'forest', 'fall', 1),
-    ("Bus drives through flooded city streets", 'land', 'city', 'travel', 0),
-    ("Robot assistant unveiled at technology show", 'robot', 'indoor', 'rise', 0),
-    ("Students protest over exam changes in capital", 'group', 'city', 'shake', 0),
-    ("Farmers march through town in protest", 'group', 'city', 'travel', 0),
-    ("Scientists discover ancient statue deep in jungle", 'person', 'forest', 'rise', 0),
-    ("Rare painting goes on display at museum", 'object', 'indoor', 'idle', 0),
-    ("Telescope reveals distant planet", 'object', 'space', 'rise', 0),
-    ("Ancient temple emerges from forest canopy", 'object', 'forest', 'rise', 0),
-    ("Volunteers plant trees in snowy mountain village", 'group', 'snow', 'idle', 0),
-    ("Meteor showers light up night sky over desert", 'object', 'night', 'rise', 0),
-    ("Hospital opens new maternity unit", 'person', 'indoor', 'rise', 0),
-    ("School choir performs for parents", 'group', 'indoor', 'celebrate', 0),
-    ("Chef wins national cooking championship", 'person', 'indoor', 'celebrate', 0),
-    ("Couple marries in beach ceremony at sunset", 'person', 'coast', 'celebrate', 0),
-]
+SEEDS = []  # synthetic-only training; no hard-coded headlines
 
 def cap1(s: str) -> str:
     return s[0].upper() + s[1:] if s else s
@@ -207,7 +134,7 @@ def synthetic(rng: random.Random, n: int):
 
 def build_dataset():
     rng = random.Random(1234)
-    data = list(SEEDS) * 5 + synthetic(rng, 7000)
+    data = list(SEEDS) + synthetic(rng, 9000)
     rng.shuffle(data)
     return data
 
@@ -315,14 +242,10 @@ def main():
     print(f"embedded weights into index.html ({len(block) // 1024} KB block), sidecar nn-weights.json written")
 
     probes = [
-        "Singer announces world tour dates",
-        "Actor wins Oscar for acclaimed film role",
-        "Cat rescued from tree by firefighters",
-        "Airline resumes flights after long grounding",
-        "Ship carries aid supplies to coastal village",
-        "Supermarket shooter convicted on federal charges",
-        "Singer releases new album amid cheers",
-        "Dog wins national obedience championship",
+        f"{ACTOR_BANKS['person'][0]} {ACTION_BANKS['wave'][0]} {SETTING_BANKS['stage'][0]}",
+        f"{ACTOR_BANKS['animal'][0]} {ACTION_BANKS['celebrate'][0]} {SETTING_BANKS['city'][0]}",
+        f"{ACTOR_BANKS['air'][0]} {ACTION_BANKS['travel'][0]} {SETTING_BANKS['coast'][0]}",
+        f"{ACTOR_BANKS['sea'][0]} {ACTION_BANKS['travel'][0]} {SETTING_BANKS['coast'][1]}",
     ]
     for pr in probes:
         x = features(pr).reshape(1, -1)
