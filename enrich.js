@@ -67,6 +67,8 @@ function extractHeadlines(html) {
 }
 
 // A Groq chat-completion response (live or fixture) -> {"items":[...]}.
+// Reads message.content only; any reasoning_content (gpt-oss reasoning
+// models) is ignored on purpose -- the JSON answer lives in content.
 function parseCompletion(data) {
   if (Array.isArray(data)) return { items: data };
   if (!data || typeof data !== 'object') throw new Error('response is not a JSON object');
@@ -82,7 +84,26 @@ function parseCompletion(data) {
   throw new Error('model content has no items array');
 }
 
+function isModelNotFound(err) {
+  return !!err && (err.status === 404 || /model_not_found/.test(String(err.body || '') + ' ' + String(err.message || '')));
+}
+
 async function callGroq(apiKey, model, batch) {
+  const isReasoning = model.startsWith('openai/gpt-oss');
+  const payload = {
+    model,
+    response_format: { type: 'json_object' },
+    // Reasoning models spend part of the budget thinking before answering,
+    // so a batch of 20 needs at least 4096 output tokens to fit the JSON.
+    ...(isReasoning ? { max_completion_tokens: 4096 } : { max_tokens: 4096 }),
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: JSON.stringify({ items: batch }) },
+    ],
+  };
+  // gpt-oss reasoning models reject/ignore temperature inconsistently
+  // across providers, so omit it for those; keep 0.2 for the rest.
+  if (!isReasoning) payload.temperature = 0.2;
   const res = await fetch(GROQ_URL, {
     method: 'POST',
     signal: AbortSignal.timeout(TIMEOUT_MS),
@@ -90,17 +111,15 @@ async function callGroq(apiKey, model, batch) {
       Authorization: 'Bearer ' + apiKey,
       'Content-Type': 'application/json',
     },
-    body: JSON.stringify({
-      model,
-      temperature: 0.2,
-      response_format: { type: 'json_object' },
-      messages: [
-        { role: 'system', content: SYSTEM_PROMPT },
-        { role: 'user', content: JSON.stringify({ items: batch }) },
-      ],
-    }),
+    body: JSON.stringify(payload),
   });
-  if (!res.ok) throw new Error('Groq returned ' + res.status + ': ' + (await res.text()).slice(0, 200));
+  if (!res.ok) {
+    const body = await res.text();
+    const err = new Error('Groq returned ' + res.status + ': ' + body.slice(0, 200));
+    err.status = res.status;
+    err.body = body;
+    throw err;
+  }
   return parseCompletion(await res.json());
 }
 
@@ -198,7 +217,12 @@ async function main() {
       process.exit(1);
     }
   }
-  const model = process.env.GROQ_MODEL || 'llama-3.1-8b-instant';
+  // GROQ_MODEL set -> exactly that model. Unset -> gpt-oss-20b first, with
+  // a single retry on gpt-oss-120b only when the first is 404/model_not_found
+  // (llama-3.1-8b-instant was retired for free/developer tiers 2026-08-16).
+  const models = process.env.GROQ_MODEL
+    ? [process.env.GROQ_MODEL]
+    : ['openai/gpt-oss-20b', 'openai/gpt-oss-120b'];
 
   const data = {};
   let batchesOk = 0, apiCalls = 0;
@@ -207,7 +231,22 @@ async function main() {
     const batch = headlines.slice(start, start + BATCH_SIZE).map((headline, j) => ({ i: start + j, headline }));
     try {
       apiCalls++;
-      const parsed = fixture || await callGroq(apiKey, model, batch);
+      let parsed;
+      if (fixture) {
+        parsed = fixture;
+      } else {
+        try {
+          parsed = await callGroq(apiKey, models[0], batch);
+        } catch (err) {
+          if (models.length > 1 && isModelNotFound(err)) {
+            console.warn('enrich: model ' + models[0] + ' not found (404/model_not_found); retrying batch ' + (batchNo + 1) + ' with ' + models[1]);
+            apiCalls++;
+            parsed = await callGroq(apiKey, models[1], batch);
+          } else {
+            throw err;
+          }
+        }
+      }
       if (!Array.isArray(parsed.items)) throw new Error('model response items is not an array');
       batchesOk++;
       for (const item of parsed.items) {
