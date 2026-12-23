@@ -15,7 +15,7 @@ concurrency:
 jobs:
   deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -25,6 +25,9 @@ jobs:
         with:
           node-version: 22
       - run: node update-news.js --once
+      - run: node enrich.js --once
+        env:
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
       - run: mkdir site && cp index.html site/
       - uses: actions/upload-pages-artifact@v4
         with:

@@ -228,6 +228,14 @@ const LABEL_WORDS = [
 let lastActor = null; // {cx, top} of the primary actor, recorded by drawActor
 function drawNameplate() {
   if (!lastActor) return;
+  if (slots && typeof slots.label === 'string') {
+    const lab = slots.label.trim().slice(0, 12);
+    if (lab) {
+      put(Math.round(lastActor.cx - lab.length / 2), lastActor.top - 2, lab,
+        slots.setting === 'stage' ? 'y' : 'n');
+      return;
+    }
+  }
   for (const [re, lab] of LABEL_WORDS) if (re.test(text)) {
     put(Math.round(lastActor.cx - lab.length / 2), lastActor.top - 2, lab,
       slots && slots.setting === 'stage' ? 'y' : 'n');
@@ -449,6 +457,8 @@ function drawActor(kind, action, anchor) {
 
 
 function moodCaptions() {
+  if (slots && Array.isArray(slots.captions) && slots.captions.length === 3 &&
+      slots.captions.every(c => typeof c === 'string')) return slots.captions;
   if (slots && slots.urgency > 0.65) return ['World news', 'Breaking news', 'Still developing'];
   if (slots && slots.action === 'celebrate') return ['And the crowd goes wild', 'Hands in the air', 'What a moment'];
   if (slots && slots.action === 'meet') return ['Face to face', 'Deep in conversation', 'A meeting of minds'];
@@ -524,6 +534,10 @@ const FONT = {
 };
 
 const news=[];
+
+/*HEADLINES_DATA_START*/
+const HEADLINES_DATA = {};
+/*HEADLINES_DATA_END*/
 
 /* ================= scene lifecycle ================= */
 function set(v) {
@@ -807,6 +821,20 @@ function ruleSlots(str) {
   return { actor, setting, action, urgency: SLOT_RULES.urgency.test(s) ? 0.85 : 0.15, conf: 0 };
 }
 function understand(str) {
+  const enriched = (typeof HEADLINES_DATA !== 'undefined' && HEADLINES_DATA) ? HEADLINES_DATA[str] : null;
+  if (enriched && typeof enriched === 'object' && !Array.isArray(enriched)) {
+    const { actor, setting, action, urgency, label, captions } = enriched;
+    if (NN_ACTORS.includes(actor) && NN_SETTINGS.includes(setting) && NN_ACTIONS.includes(action) &&
+        typeof urgency === 'number' && Number.isFinite(urgency) &&
+        typeof label === 'string' &&
+        Array.isArray(captions) && captions.length === 3 && captions.every(c => typeof c === 'string')) {
+      return {
+        actor, setting, action,
+        urgency: Math.min(1, Math.max(0, urgency)),
+        label, captions: captions.slice(), conf: 1
+      };
+    }
+  }
   const rules = ruleSlots(str);
   let pred = null;
   try { pred = nnPredict(str); } catch (_) { pred = null; }
