@@ -67,7 +67,7 @@ const params = new URLSearchParams(location.search);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 let pendingAt = Math.max(0, Math.min(DUR - 0.01, parseFloat(params.get('at') || params.get('t') || '0') || 0));
 
-let kind = 'other', text = '', sceneFn = () => {};
+let kind = 'other', text = '', preset = null;
 let slots = null; // understand() result for the current headline (composer input)
 let cur = 0, p = 0, t = 0;                 // p = seconds into scene, t = 12fps tick
 let playing = true, live = false, userChoseScene = false;
@@ -128,26 +128,11 @@ const hills = () => {
   for (let x = 0; x < W; x++) { const h = Math.round(2 + Math.sin((x + t / 3) / 7) * 1.5); put(x, 17 - h, '_', 'g'); }
   put(0, 17, '='.repeat(W), 'g');
 };
-const globe = () => {
-  stars(25);
-  const land = '  ##   ###  #    ####   ##  ';
-  put(20, 4, "      _.-----._\n   .-'         '-.", 'c');
-  for (let j = 0; j < 6; j++) {
-    const half = [10, 12, 13, 13, 12, 10][j];
-    put(30 - half, 6 + j, '(' + (land + land).slice((t / 3 + j * 7 | 0) % land.length).slice(0, half * 2 - 1).replace(/ /g, '.') + ')', j % 2 ? 'g' : 'c');
-  }
-  const sa = t / 5;
-  put(30 + Math.cos(sa) * 23, 9 + Math.sin(sa) * 4, t % 4 < 2 ? '<+>' : '<=>', 'y');
-  const ph = t % 48;
-  if (ph < 6) { put(ph * 6, 2 + ph, '*', 'y'); put(ph * 6 - 2, 3 + ph, '.', 'c'); }
-  put(20, 12, "   '-._     _.-'\n       '---'", 'c');
-  put(0, 17, '='.repeat(W), 'd');
-};
-
-/* ================= data-driven composer (long-tail scenes) =================
-   Sprites + backdrops + motions; slots from understand() pick the combination,
-   so new topics (celebrity, animals, vehicles…) animate without a bespoke
-   scene function. Curated hero scenes below keep priority via S order. */
+/* ================= data-driven animation engine =================
+   No per-topic scene functions. A headline picks a PRESET (data: backdrop,
+   actor, action, props, label, captions, title) via pickPreset(), or the
+   composer fallback composes one from understand() slots. Rendering is done
+   by shared registries: backdrop(), drawActor(), drawProp(), drawLabel(). */
 const SPRITES = {
   personWalkA: ' o\n/|\\\n/ \\',
   personWalkB: ' o\n/|\\\n\\|/',
@@ -158,7 +143,9 @@ const SPRITES = {
   plane: '  /\\\n>(o)===>\n  \\/',
   ship: '  |\\\n  | |\n _|_|_\n\\_____/',
   car: " __[]__\n'-o--o-'",
-  robot: '[o_o]\n/|#|\\\n d b',
+  rocket: ' /\\\n |  |\n |()|\n |  |\n/|__|\\',
+  heliA: '-|-\n |_|\\\n   --',
+  heliB: '\\|/\n |_|\\\n   --',
   cat: '/\\_/\\\n(o o)\n( ^ )\n \\_/ ',
   dog: '\\_  _/\n (o o)\n  \\__/',
   birdA: '  _\n(o)~~\n\\\\__/',
@@ -166,8 +153,23 @@ const SPRITES = {
   trophy: ' ___ \n|   |\n|   |\n \\_/\n  |  ',
   camera: '[o--o]\n |##| '
 };
+let _screenBad = false;
+function chartDown() { return /fall|fell|drop|declin|down|lower|slid/i.test(text); }
+function sportX() { return p < 6 ? -3 + 58 * ease(p / 6) : 52; }
+
 function backdrop(setting) {
   switch (setting) {
+    case 'crowd':
+      for (let y = 2; y < 6; y++) for (let x = 0; x < W; x++)
+        if ((x * 7 + y * 13 + t) % 5) put(x, y, '.', 'ymgc'[(x * 3 + y + (t >> 3)) % 4]);
+      put(0, 6, '='.repeat(W), 'c');
+      put(30, 13, '|', 'g');
+      put(0, 16, '='.repeat(W), 'g');
+      break;
+    case 'starfield':
+      stars(30);
+      hills();
+      break;
     case 'coast':
       put(50, 3, ' \\ | /\n-- O --\n / | \\', 'y');
       for (let x = 0; x < W; x++) put(x, 15 + (Math.sin((x + t) / 3) > 0 ? 0 : 1), '~', 'c');
@@ -207,21 +209,63 @@ function backdrop(setting) {
       hills();
   }
 }
-function compose() {
-  let sl = slots || { actor: 'person', setting: 'city', action: 'idle', urgency: 0 };
-  if (sl.actor === 'air' && sl.setting === 'stage') sl = { ...sl, setting: 'city' };
-  if (sl.actor === 'air' && sl.setting === 'indoor') sl = { ...sl, setting: 'city' };
-  if (sl.actor === 'sea' && ['snow', 'forest', 'stage', 'indoor', 'night'].includes(sl.setting)) sl = { ...sl, setting: 'coast' };
-  if (sl.actor === 'animal' && sl.setting === 'space') sl = { ...sl, setting: 'forest' };
-  backdrop(sl.setting);
-  const celebrate = sl.action === 'celebrate' && p > 4;
-  const wave = sl.action === 'wave' || sl.setting === 'stage';
-  const glideX = sl.action === 'travel' ? -4 + 52 * ease(p / 8) : 27 + Math.round(Math.sin(t / 9) * 2);
-  const jitterX = (sl.action === 'shake' || sl.urgency > 0.65) && !celebrate ? (t % 2 ? 1 : -1) : 0;
-  const riseY = sl.action === 'rise' ? -Math.round(ease(p / 6) * 4) : sl.action === 'fall' ? Math.round(ease(p / 7) * 3) : 0;
-  const bobY = celebrate ? (t % 4 < 2 ? 0 : -1) : 0;
-  const baseY = 13 + bobY + riseY;
-  switch (sl.actor) {
+
+function drawActor(kind, action, ctx) {
+  const pr = (ctx && ctx.preset) || {};
+  const anchor = ctx && ctx.anchor;
+  switch (kind) {
+    case 'none':
+      break;
+    case 'person': {
+      let ax, ay;
+      if (anchor) { ax = anchor.x; ay = anchor.y; }
+      else if (action === 'run') {
+        ax = Math.round(sportX());
+        ay = p < 6 ? 12 + (t % 4 < 2 ? 0 : -1) : 11;
+      } else {
+        ax = pr.ax != null ? pr.ax : (action === 'travel' ? -4 + 52 * ease(p / 8) : 27 + Math.round(Math.sin(t / 9) * 2));
+        ay = pr.ay != null ? pr.ay : 13
+          + (action === 'celebrate' && p > 4 ? (t % 4 < 2 ? 0 : -1) : 0)
+          + (action === 'rise' ? -Math.round(ease(p / 6) * 4) : action === 'fall' ? Math.round(ease(p / 7) * 3) : 0);
+      }
+      if (pr.label === 'login' && _screenBad) ax += t % 2;
+      const celebrate = (action === 'celebrate' && p > 4) || (action === 'run' && p >= 6);
+      const wave = action === 'wave' || (pr.id === 'other' && slots && slots.setting === 'stage');
+      let pose;
+      if (pr.label === 'login' && _screenBad) pose = SPRITES.personSad;
+      else if (pr.label === 'chartDir') pose = chartDown() ? (t % 8 < 4 ? SPRITES.personSad : SPRITES.personWalkA) : (t % 8 < 4 ? SPRITES.personWaveA : SPRITES.personWaveB);
+      else if (action === 'shake') pose = SPRITES.personSad;
+      else if (celebrate) pose = SPRITES.personCelebrate;
+      else if (wave) pose = t % 6 < 3 ? SPRITES.personWaveA : SPRITES.personWaveB;
+      else pose = t % 4 < 2 ? SPRITES.personWalkA : SPRITES.personWalkB;
+      const gold = pr.backdrop === 'stage' || pr.label === 'chartDir' || pr.label === 'login' || pr.id === 'politics'
+        || (pr.id === 'other' && slots && slots.setting === 'stage');
+      put(ax, ay, pose, gold ? 'y' : 'n');
+      break;
+    }
+    case 'rocket': {
+      const y = p < 6 ? -8 + 17 * ease(p / 6) : 9;
+      const x = 27 + (p > 6.3 ? Math.round(Math.sin(t / 3)) : 0);
+      put(x, y, SPRITES.rocket, '');
+      if (p < 6.3) put(x + 1, y + 5, t % 2 ? '\\##/\n \\/' : '(##)\n ||', 'r');
+      if (p < 6.3 && live) emit(x + 3, y + 5, 4, p % .2 < .1 ? 'y' : 'r', '*', 3, -9, 2);
+      if (p > 7 && p < 9 && live && rng() < .15) emit(8 + rng() * 44, 3 + rng() * 5, 18, 'ymgc'[rng() * 4 | 0], '*', 6);
+      break;
+    }
+    case 'robot': {
+      const chip = pr.id === 'chip';
+      const x = chip ? -6 + 34 * ease(p / 4) - (p > 6 ? 30 * ease((p - 6) / 3) : 0)
+        : action === 'travel' ? -4 + 52 * ease(p / 8) : 27 + Math.round(Math.sin(t / 9) * 2);
+      put(x, 13, '[o_o]\n/|#|\\\n ' + (t % 4 < 2 ? 'd b' : 'q p'), 'm');
+      put(x + 2, 12, t % 4 < 2 ? '*' : '.', 'r');
+      if (chip && p > 6) put(x + 1, 11, '...', 'y');
+      break;
+    }
+    case 'heli': {
+      const x = (t * 2) % 72 - 6;
+      put(x, 3, t % 2 ? SPRITES.heliA : SPRITES.heliB, 'c');
+      break;
+    }
     case 'air': {
       const x = -8 + 68 * ease(p / 9);
       put(x, 5 + Math.round(Math.sin(t / 3)), SPRITES.plane, 'n');
@@ -230,40 +274,223 @@ function compose() {
     }
     case 'sea': {
       const x = 50 - 46 * ease(p / 9);
-      put(x, 12 + (t % 4 < 2 ? 0 : 1) + riseY, SPRITES.ship, 'n');
+      put(x, 12 + (t % 4 < 2 ? 0 : 1), SPRITES.ship, 'n');
       break;
     }
-    case 'land': {
-      const x = ((p * 7) % 76) - 8;
-      put(x, 15, SPRITES.car, 'c');
-      break;
-    }
-    case 'robot':
-      put(glideX + jitterX, baseY, SPRITES.robot, 'm');
-      put(glideX + jitterX + 2, baseY - 1, t % 4 < 2 ? '*' : '.', 'r');
+    case 'land':
+      for (let i = 0; i < 3; i++) put(((p * 7 * (1 + (i % 2) * .5)) + i * 19) % 76 - 12, 13 + (i % 2) * 2, SPRITES.car, 'ymr'[i]);
       break;
     case 'animal': {
       const species = /\bcat\b/i.test(text) ? 'cat' : /\bdog\b/i.test(text) ? 'dog' : /\b(bird|eagle|owl|duck|penguin|seagull)\b/i.test(text) ? 'bird' : 'cat';
-      const hop = (sl.action === 'travel' || celebrate) && t % 4 < 2 ? -1 : 0;
+      const celebrate = action === 'celebrate' && p > 4;
+      const hop = (action === 'travel' || celebrate) && t % 4 < 2 ? -1 : 0;
       const spr = species === 'bird' ? (t % 4 < 2 ? SPRITES.birdA : SPRITES.birdB) : SPRITES[species];
-      put(glideX + jitterX, (species === 'bird' ? 8 : 14) + hop + riseY, spr, 'n');
+      const gx = action === 'travel' ? -4 + 52 * ease(p / 8) : 27 + Math.round(Math.sin(t / 9) * 2);
+      put(gx, (species === 'bird' ? 8 : 14) + hop, spr, 'n');
       break;
     }
     case 'group':
-      for (let i = 0; i < 5; i++) put(14 + i * 8 + jitterX, 14 + ((t + i) % 2), '(o)', 'n');
-      put(glideX + jitterX, baseY, celebrate ? SPRITES.personCelebrate : SPRITES.personWaveA, 'y');
+      for (let i = 0; i < 4; i++) {
+        const hop = (t + i * 3) % 8 < 4 ? 1 : 0;
+        put(3 + i * 15, 14 - hop, action === 'celebrate' && p > 4 ? SPRITES.personCelebrate : SPRITES.personWalkA, 'm');
+      }
       break;
-    case 'object':
-      globe();
+    case 'snowman': {
+      const sx = Math.round(-8 + 28 * ease(p / 4));
+      if (p < 1.5) put(sx, 16, '( : )', 'n');
+      else if (p < 3) { put(sx, 15, '( : )', 'n'); put(sx, 16, '( : )', 'n'); }
+      else put(sx, 13, '  _\n (")\n( : )\n( : )', 'n');
+      if (p > 4) put(sx + 5, 15, t % 4 < 2 ? '/' : '\\', 'c');
       break;
-    default: {
-      const pose = sl.action === 'shake' ? SPRITES.personSad
-        : celebrate ? SPRITES.personCelebrate
-        : wave ? (t % 6 < 3 ? SPRITES.personWaveA : SPRITES.personWaveB)
-        : (t % 4 < 2 ? SPRITES.personWalkA : SPRITES.personWalkB);
-      put(glideX + jitterX, baseY, pose, sl.setting === 'stage' ? 'y' : 'n');
-      if (sl.action === 'meet') put(glideX + 11, baseY, SPRITES.personWaveB, 'm');
     }
+    case 'object': {
+      const land = '  ##   ###  #    ####   ##  ';
+      put(20, 4, "      _.-----._\n   .-'         '-.", 'c');
+      for (let j = 0; j < 6; j++) {
+        const half = [10, 12, 13, 13, 12, 10][j];
+        put(30 - half, 6 + j, '(' + (land + land).slice((t / 3 + j * 7 | 0) % land.length).slice(0, half * 2 - 1).replace(/ /g, '.') + ')', j % 2 ? 'g' : 'c');
+      }
+      put(20, 12, "   '-._     _.-'\n       '---'", 'c');
+      break;
+    }
+  }
+}
+
+function drawProp(kind, pr) {
+  switch (kind) {
+    case 'cabinet':
+      put(15, 3, "             _|_\n          .-\"   \"-.\n         /_________\\\n  _______|_|_|_|_|_|_______\n |  []  []  []  []  []  []  |\n |__[]__[]__[]__|__[]__[]___|", 'c');
+      for (let i = 0; i < 4; i++) put(3 + i * 15, 10 + Math.round(Math.sin(t / 8 + i)), ' ____\n|====|\n|=== |\n|====|');
+      put(16, 3 + ((t >> 2) % 9), '-'.repeat(28), 'y');
+      if (p > 5.5 && p < 5.9 && live) emit(46, 13, 6, 'r', '*', 6, 3);
+      if (p > 5.5) put(40, 14, t % 2 ? '[ RELEASED ]' : '[RELEASED]', 'r');
+      break;
+    case 'tower':
+      put(14, 4, Array(13).fill('|#|').join('\n'), 'c');
+      put(17, 11, '='.repeat(p > 6 ? Math.min(10, (p - 6) * 8) : 0), 'c');
+      if (t % 4 < 2) put(16, 3, '*', 'r');
+      break;
+    case 'screen': {
+      const bad = p > 3 && p < 7.5;
+      _screenBad = bad;
+      put(17, 3, ' ________________________\n|                        |\n|                        |\n|                        |\n|                        |\n|________________________|\n          _|  |_', 'c');
+      if (p < 3) {
+        put(23, 5, 'SIGNING IN');
+        put(23, 7, '[' + '#'.repeat(p * 4 | 0).padEnd(14, '.') + ']', 'g');
+      } else if (bad) {
+        put(25, 5, 'ERROR  x_x', 'r');
+        for (let i = 0; i < 14; i++) put(18 + (i * 11 + t * 7) % 23, 4 + (i * 3 + t) % 4, '#%&?'[i % 4], 'r');
+      } else {
+        put(23, 6, 'BACK ONLINE! ^_^', 'g');
+        if (t % 4 < 2) put(40, 6, '_', 'g');
+        burst(29, 6, p - 7.5, 'g');
+      }
+      if (bad && live && rng() < .4) emit(30, 8, 3, 'y', '/', 7);
+      if (p > 7.5 && p < 8 && live) emit(30, 6, 5, 'g', '+', 8, 3);
+      put(47, 13, '[+  o o]', 'm');
+      break;
+    }
+    case 'chart': {
+      const down = chartDown(), c = down ? 'r' : 'g';
+      let tx = 5, ty = 10;
+      for (let i = 0; i < 10; i++) {
+        const h = 2 + (down ? 10 - i : i), n = h * clamp(p * 1.6 - i);
+        for (let j = 0; j < n; j++) put(6 + i * 5, 16 - j, '[#]', c);
+        if (n >= h) { tx = 6 + i * 5; ty = 16 - h; }
+      }
+      if (p > 6 && live && rng() < .5) emit(tx + 1, ty - 2, 2, down ? 'r' : 'y', down ? 'v' : '$', 5, 4);
+      for (let i = 0; i < 9; i++) put(i * 7 + 2, (p * 6 + i * 5) % 16, '$', 'y');
+      return { x: tx - 1, y: ty - 2 };
+    }
+    case 'chipbox':
+      put(40, 5, ' | | | | |\n+---------+\n|         |\n|  CHIP   |\n|         |\n+---------+\n | | | | |', 'c');
+      if (p > 2.5) put(36, 9, Array(8).fill('||').join('\n'), 'r');
+      if (p > 3.5 && p < 3.8 && live) emit(36, 11, 4, 'r', 'x', 8, 4);
+      if (live && rng() < .15) emit(44 + rng() * 8, 6, 1, 'y', '*', 2, 1);
+      break;
+    case 'rings': {
+      const rr = 1 + (t / 3) % 6;
+      for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; put(30 + Math.cos(a) * rr * 1.7, 10 + Math.sin(a) * rr * .7, '.', 'r'); }
+      put(29, 10, '*', 'r');
+      break;
+    }
+    case 'sirens': {
+      const on = t % 6 < 3;
+      put(2, 3, on ? '(@)' : '( )', 'r');
+      put(53, 3, on ? '( )' : '(@)', 'r');
+      put(8 + (t % 2), 15, '\\/\\/\\/', 'd');
+      break;
+    }
+    case 'hospital':
+      put(20, 8, '     _[+]_\n    |     |\n ___|  _  |___\n|[] | | | | []|\n|___|_|_|_|___|', 'c');
+      break;
+    case 'ecg':
+      if (p > 3) { const pat = '..^^..'; for (let i = 0; i < 18; i++) put(21 + i, 7, pat[(i + t) % pat.length], 'g'); }
+      break;
+    case 'sun':
+      put(46, 13 - 11 * ease(p / 5), ' \\ | /\n-- O --\n / | \\', 'y');
+      if (live && rng() < .08) emit(52, 3, 1, 'y', '*', 2, 1);
+      break;
+    case 'pine':
+      put(25, 7, '    *\n   /o\\\n  /  o\\\n /o    \\\n/___o___\\\n   |_|', 'g');
+      put(29, 7, t % 6 < 3 ? '*' : '+', 'y');
+      if (t % 36 < 12) burst(31, 6, (t % 36) / 12, 'y');
+      break;
+    case 'bridge':
+      put(8, 6, '|\\                                        /|\n| \\__________________________________ __/ |', 'c');
+      put(30, 5, t % 4 < 2 ? '*' : '.', 'y');
+      break;
+    case 'podium':
+      put(29, 9, '(*)', 'y');
+      put(30, 10, '|', 'y');
+      put(24, 11, '  _v_\n  |###|\n  |###|\n _|###|_\n/_______\\', 'c');
+      break;
+    case 'flags': {
+      const fw = t % 4 < 2;
+      put(7, 3, fw ? '|\n|##\n|##\n|#_\n|' : '|\n|#_\n|##\n|##\n|', 'r');
+      put(50, 3, fw ? '|\n##|\n##|\n_##|\n|' : '|\n_##|\n##|\n##|\n|', 'c');
+      break;
+    }
+    case 'ballot':
+      if (/election|vote|voting|ballot/i.test(text)) {
+        put(42, 12, '[ ]\n|___|', 'c');
+        if (p > 4) put(42, 11, '[x]', 'g');
+      }
+      break;
+    case 'crowdheads':
+      for (let i = 0; i < 8; i++) put(4 + i * 7, 14 + ((t + i) % 2), '(o)', 'n');
+      break;
+    case 'ball': {
+      const bx = p < 6 ? Math.round(sportX()) + 4 : 56;
+      const by = p < 6 ? 15 - Math.round(Math.sin(clamp(p / 6) * Math.PI) * 4) : 14 - Math.round(Math.abs(Math.sin(t / 2)) * 2);
+      put(bx, by, 'o', 'n');
+      if (live && p > 2 && p < 2.3) emit(bx, by, 4, 'n', '*', 4, 2);
+      break;
+    }
+  }
+  return null;
+}
+
+function drawLabel(pr) {
+  switch (pr.label) {
+    case 'records': {
+      const w = /override/i.test(text) ? 'VETO OVERRIDDEN' : /veto/i.test(text) ? 'VETOED' : /court/i.test(text) ? 'COURT FIGHT AHEAD?' : 'RECORDS REQUESTED';
+      if (p > 4) put((W - w.length - 4) / 2, 15, '[ ' + w + ' ]', 'y');
+      break;
+    }
+    case 'caught':
+      if (p > 7) { put(38, 6, 'CAUGHT!', 'y'); burst(29, 8, p - 7, 'y'); burst(45, 3, p - 8, 'm'); }
+      break;
+    case 'champions':
+      if (p > 6) {
+        put(6, 8, 'CHAMPIONS!', 'y');
+        burst(52, 11, p - 6, 'y'); burst(18, 9, p - 6.5, 'm');
+        if (live && rng() < .3) emit(52, 10, 2, 'ymgc'[rng() * 4 | 0], '*', 5, 3);
+      }
+      break;
+    case 'chartDir':
+      put(2, 1, chartDown() ? 'DOWN v' : 'UP ^', chartDown() ? 'r' : 'g');
+      break;
+    case 'stop':
+      if (p > 3.5 && p < 7) put(29, 8, 'STOP!', 'r');
+      break;
+    case 'breaking':
+      if (p > 2 && t % 8 < 6) put((W - 8) / 2, 5, 'BREAKING', 'r');
+      break;
+    case 'allclear':
+      if (p > 6) {
+        put(22, 3, 'ALL CLEAR SOON', 'g');
+        burst(8, 4, p - 6, 'm'); burst(30, 5, p - 7, 'y');
+        if (live && rng() < .3) emit(rng() * 60, 0, 2, 'm', 'o', 1, 0, 3);
+      }
+      break;
+    case 'recall':
+      if (/recall|airbag/i.test(text) && p > 3) { put(24, 8, '! RECALL !', 'r'); put(27, 10, '( AIRBAG )', 'y'); }
+      break;
+    case 'podium': {
+      const ballot = /election|vote|voting|ballot/i.test(text);
+      const w = ballot ? 'COUNTING VOTES' : /summit/i.test(text) ? 'WORLD SUMMIT' : 'AT THE PODIUM';
+      if (p > 3) put((W - w.length) / 2, 4, w, 'y');
+      if (live && rng() < .25) emit(5 + rng() * 10, 13, 1, 'y', '*', 2, 2);
+      if (live && rng() < .25) emit(45 + rng() * 10, 13, 1, 'y', '*', 2, 2);
+      if (ballot && p > 5 && live && rng() < .2) emit(44, 11, 2, 'g', '+', 4, 3);
+      break;
+    }
+  }
+}
+
+function compose() {
+  let sl = slots || { actor: 'person', setting: 'city', action: 'idle', urgency: 0 };
+  if (sl.actor === 'air' && sl.setting === 'stage') sl = { ...sl, setting: 'city' };
+  if (sl.actor === 'air' && sl.setting === 'indoor') sl = { ...sl, setting: 'city' };
+  if (sl.actor === 'sea' && ['snow', 'forest', 'stage', 'indoor', 'night'].includes(sl.setting)) sl = { ...sl, setting: 'coast' };
+  if (sl.actor === 'animal' && sl.setting === 'space') sl = { ...sl, setting: 'forest' };
+  backdrop(sl.setting);
+  const ctx = { preset: { id: 'other' }, anchor: null };
+  drawActor(sl.actor, sl.action, ctx);
+  if (sl.action === 'meet') {
+    const gx = 27 + Math.round(Math.sin(t / 9) * 2);
+    drawActor('person', 'wave', { preset: ctx.preset, anchor: { x: gx + 11, y: 13 } });
   }
   if (sl.setting === 'stage') {
     if (live && rng() < .3) emit(3 + rng() * 6, 13, 2, 'y', '*', 3, 2);
@@ -277,180 +504,37 @@ function compose() {
   }
 }
 
-/* ================= scenes (first regex match wins) ================= */
-const S = {
-  files: [/epstein|classified|\bleak\b|leaked|documents|whistleblow/i, () => {
-    put(15, 3, "             _|_\n          .-\"   \"-.\n         /_________\\\n  _______|_|_|_|_|_|_______\n |  []  []  []  []  []  []  |\n |__[]__[]__[]__|__[]__[]___|", 'c');
-    for (let i = 0; i < 4; i++) put(3 + i * 15, 10 + Math.round(Math.sin(t / 8 + i)), ' ____\n|====|\n|=== |\n|====|');
-    put(16, 3 + ((t >> 2) % 9), '-'.repeat(28), 'y');
-    if (p > 5.5 && p < 5.9 && live) emit(46, 13, 6, 'r', '*', 6, 3);
-    if (p > 5.5) put(40, 14, t % 2 ? '[ RELEASED ]' : '[RELEASED]', 'r');
-    const w = /override/i.test(text) ? 'VETO OVERRIDDEN' : /veto/i.test(text) ? 'VETOED' : /court/i.test(text) ? 'COURT FIGHT AHEAD?' : 'RECORDS REQUESTED';
-    if (p > 4) put((W - w.length - 4) / 2, 15, '[ ' + w + ' ]', 'y');
-    put(0, 17, '='.repeat(W), 'd');
-  }],
-  space: [/space|rocket|starship|moon|mars|nasa|satellite|astronaut|spacecraft|orbiter/i, () => {
-    stars(40);
-    const y = p < 6 ? -8 + 17 * ease(p / 6) : 9;
-    put(14, 4, Array(13).fill('|#|').join('\n'), 'c');
-    const grab = p > 6 ? Math.min(10, (p - 6) * 8) : 0;
-    put(17, 11, '='.repeat(grab), 'c');
-    put(27 + (p > 6.3 ? Math.round(Math.sin(t / 3)) : 0), y, ' /\\\n |  |\n |()|\n |  |\n/|__|\\');
-    if (t % 4 < 2) put(16, 3, '*', 'r');
-    if (p < 6.3 && live) emit(30, y + 5, 4, p % .2 < .1 ? 'y' : 'r', '*', 3, -9, 2);
-    if (p > 7 && p < 9 && live && rng() < .15) emit(8 + rng() * 44, 3 + rng() * 5, 18, 'ymgc'[rng() * 4 | 0], '*', 6);
-    if (p < 6.3) put(28, y + 5, t % 2 ? '\\##/\n \\/' : '(##)\n ||', 'r');
-    if (p > 7) { put(38, 6, 'CAUGHT!', 'y'); burst(29, 8, p - 7, 'y'); burst(45, 3, p - 8, 'm'); }
-    hills();
-  }],
-  sport: [/\b(sport|football|soccer|goal|olympic|medal|champion|championship|tournament|stadium|striker|league|world cup)\b|won the/i, () => {
-    for (let y = 2; y < 6; y++) for (let x = 0; x < W; x++)
-      if ((x * 7 + y * 13 + t) % 5) put(x, y, '.', 'ymgc'[(x * 3 + y + (t >> 3)) % 4]);
-    put(0, 6, '='.repeat(W), 'c');
-    put(0, 16, '='.repeat(W), 'g');
-    put(30, 13, '|', 'g');
-    const running = p < 6;
-    const x = running ? -3 + 58 * ease(p / 6) : 52;
-    const ballY = running ? 15 - Math.round(Math.sin(clamp(p / 6) * Math.PI) * 4) : 14 - Math.round(Math.abs(Math.sin(t / 2)) * 2);
-    put(Math.round(x) + 4, ballY, 'o', 'n');
-    put(Math.round(x), running ? 12 + (t % 4 < 2 ? 0 : -1) : 11,
-        running ? ' o\n/|\\\n/ \\' : '\\o/\n |\n/ \\', 'y');
-    if (p > 6) {
-      put(6, 8, 'CHAMPIONS!', 'y');
-      burst(52, 11, p - 6, 'y'); burst(18, 9, p - 6.5, 'm');
-      if (live && rng() < .3) emit(52, 10, 2, 'ymgc'[rng() * 4 | 0], '*', 5, 3);
-    }
-    if (live && p > 2 && p < 2.3) emit(Math.round(x) + 4, ballY, 4, 'n', '*', 4, 2);
-  }],
-  game: [/aula|school|login|sign in|xbox|playstation|roblox|\bgame\b|gaming|outage|internet|hack|breach|server/i, () => {
-    const bad = p > 3 && p < 7.5;
-    put(17, 3, ' ________________________\n|                        |\n|                        |\n|                        |\n|                        |\n|________________________|\n          _|  |_', 'c');
-    if (p < 3) {
-      put(23, 5, 'SIGNING IN');
-      put(23, 7, '[' + '#'.repeat(p * 4 | 0).padEnd(14, '.') + ']', 'g');
-    } else if (bad) {
-      put(25, 5, 'ERROR  x_x', 'r');
-      for (let i = 0; i < 14; i++) put(18 + (i * 11 + t * 7) % 23, 4 + (i * 3 + t) % 4, '#%&?'[i % 4], 'r');
-    } else {
-      put(23, 6, 'BACK ONLINE! ^_^', 'g');
-      if (t % 4 < 2) put(40, 6, '_', 'g');
-      burst(29, 6, p - 7.5, 'g');
-    }
-    if (bad && live && rng() < .4) emit(30, 8, 3, 'y', '/', 7);
-    if (p > 7.5 && p < 8 && live) emit(30, 6, 5, 'g', '+', 8, 3);
-    put(3 + (bad ? t % 2 : 0), 11, bad ? ' (>_<)\n \\| |/\n / \\' : p > 7.5 && t % 6 < 3 ? '\\(^o^)/\n  | |\n  / \\' : ' (o_o)\n /| |\\\n  / \\', 'y');
-    put(47, 13, '[+  o o]', 'm');
-    hills();
-  }],
-  money: [/bitcoin|crypto|box office|\bmarkets?\b|\bstocks?\b|shares?\b|\bprice|\bprices\b|econom|bank|inflation|interest rate|\boil\b|dollars?|\beuros?\b|billion|consumer|\bbudget\b|\btax\b/i, () => {
-    const down = /fall|fell|drop|declin|down|lower|slid/i.test(text), c = down ? 'r' : 'g';
-    let tx = 5, ty = 10;
-    for (let i = 0; i < 10; i++) {
-      const h = 2 + (down ? 10 - i : i), n = h * clamp(p * 1.6 - i);
-      for (let j = 0; j < n; j++) put(6 + i * 5, 16 - j, '[#]', c);
-      if (n >= h) { tx = 6 + i * 5; ty = 16 - h; }
-    }
-    if (p > 6 && live && rng() < .5) emit(tx + 1, ty - 2, 2, down ? 'r' : 'y', down ? 'v' : '$', 5, 4);
-    put(tx - 1, ty - 2, down ? (t % 8 < 4 ? ' (;_;)\n  /|\\' : ' (@_@)\n  /|\\') : (t % 8 < 4 ? ' (^o^)/\n  /|' : ' (^o^)\\\n  |/'), 'y');
-    for (let i = 0; i < 9; i++) put(i * 7 + 2, (p * 6 + i * 5) % 16, '$', 'y');
-    put(2, 1, down ? 'DOWN v' : 'UP ^', c);
-    hills();
-  }],
-  chip: [/\bchip\b|semiconductor|export controls|\bai\b|artificial intelligence|nvidia|robot|computer|software/i, () => {
-    stars(12);
-    const x = -6 + 34 * ease(p / 4) - (p > 6 ? 30 * ease((p - 6) / 3) : 0);
-    put(40, 5, ' | | | | |\n+---------+\n|         |\n|  CHIP   |\n|         |\n+---------+\n | | | | |', 'c');
-    put(x, 13, '[o_o]\n/|#|\\\n ' + (t % 4 < 2 ? 'd b' : 'q p'), 'm');
-    put(x + 2, 12, t % 4 < 2 ? '*' : '.', 'r');
-    if (live && rng() < .15) emit(44 + rng() * 8, 6, 1, 'y', '*', 2, 1);
-    if (p > 2.5) put(36, 9, Array(8).fill('||').join('\n'), 'r');
-    if (p > 3.5 && p < 7) put(29, 8, 'STOP!', 'r');
-    if (p > 3.5 && p < 3.8 && live) emit(36, 11, 4, 'r', 'x', 8, 4);
-    if (p > 6) put(x + 1, 11, '...', 'y');
-    hills();
-  }],
-  serious: [/kill|dead|death|dies|\bwar\b|crash|quake|earthquake|\bfires?\b|strike|bomb|shoot|attack|trapped|insecurity|shooter|missile|\bmine\b|\bminers\b|landslide|threaten|military|\bfighters\b|troops|invasion|hostage|murder|terror/i, () => {
-    hills();
-    const on = t % 6 < 3;
-    put(2, 3, on ? '(@)' : '( )', 'r');
-    put(53, 3, on ? '( )' : '(@)', 'r');
-    const hx = (t * 2) % 72 - 6;
-    put(hx, 3, (t % 2 ? '-|-' : '\\|/') + '\n |_|\\\n   --', 'c');
-    const rr = 1 + (t / 3) % 6;
-    for (let i = 0; i < 16; i++) { const a = i * Math.PI / 8; put(30 + Math.cos(a) * rr * 1.7, 10 + Math.sin(a) * rr * .7, '.', 'r'); }
-    put(29, 10, '*', 'r');
-    if (p > 2 && t % 8 < 6) put((W - 8) / 2, 5, 'BREAKING', 'r');
-    put(8 + (t % 2), 15, '\\/\\/\\/', 'd');
-  }],
-  health: [/ebola|health|virus|hospitals?\b|outbreak|vaccine|disease|cancer|patients?|doctors?|medical/i, () => {
-    const sun = ease(p / 5);
-    put(46, 13 - 11 * sun, ' \\ | /\n-- O --\n / | \\', 'y');
-    put(20, 8, '     _[+]_\n    |     |\n ___|  _  |___\n|[] | | | | []|\n|___|_|_|_|___|', 'c');
-    for (let i = 0; i < 4; i++)
-      put(3 + i * 15, 14 - ((t + i * 3) % 8 < 4 ? 1 : 0), p > 5 ? '\\o/\n |\n/ \\' : ' o\n/|\\\n/ \\', 'm');
-    if (p > 3) { const pat = '..^^..'; for (let i = 0; i < 18; i++) put(21 + i, 7, pat[(i + t) % pat.length], 'g'); }
-    if (live && rng() < .08) emit(52, 3, 1, 'y', '*', 2, 1);
-    if (p > 6 && live && rng() < .3) emit(rng() * 60, 0, 2, 'm', 'o', 1, 0, 3);
-    if (p > 6) { put(22, 3, 'ALL CLEAR SOON', 'g'); burst(8, 4, p - 6, 'm'); burst(30, 5, p - 7, 'y'); }
-    hills();
-  }],
-  weather: [/\bstorms?\b|\bsnow|\brain(?:s|ing)?\b|\bfloods?\b|\bweather\b|heatwave|heat wave|\bdrought\b|hurricane|typhoon|wildfire/i, () => {
-    for (let i = 0; i < 45; i++) put((i * 17 + Math.sin(t / 8 + i) * 2 + W) % W, (i * 5 + t / 3) % 17, i % 3 ? '.' : '*', 'c');
-    put(25, 7, '    *\n   /o\\\n  /  o\\\n /o    \\\n/___o___\\\n   |_|', 'g');
-    put(29, 7, t % 6 < 3 ? '*' : '+', 'y');
-    put(-8 + 28 * ease(p / 4), 13, '  _\n (")\n( : )\n( : )');
-    if (p > 4) put(Math.round(-8 + 28 * ease(p / 4)) + 5, 15, t % 4 < 2 ? '/' : '\\', 'c');
-    if (t % 36 < 12) burst(31, 6, (t % 36) / 12, 'y');
-    hills();
-  }],
-  traffic: [/\bcars?\b|traffic|\btrains?\b|bridge|recall|airbag|airports?|railway|motorway|evacuat/i, () => {
-    put(8, 6, '|\\                                        /|\n| \\__________________________________ __/ |', 'c');
-    put(30, 5, t % 4 < 2 ? '*' : '.', 'y');
-    for (let i = 0; i < 4; i++) put((t * (1 + i % 2 * .5) + i * 19) % 76 - 12, 13 + i % 2 * 2, " __[]__\n'-o--o-'", 'ymrg'[i]);
-    if (/recall|airbag/i.test(text) && p > 3) { put(24, 8, '! RECALL !', 'r'); put(27, 10, '( AIRBAG )', 'y'); }
-    for (let i = 0; i < 25; i++) put(i * 23 % W, (i * 5 + t / 3) % 12, '.', 'c');
-    hills();
-  }],
-  politics: [/election|vote|voting|ballot|president|prime minister|parliament|senate|lawmakers|congress|government|summit|minister|trump|security council|secretary-general|\bUN\b|talks|negotiat|diplom|\bpm\b|ousted|protests?|tensions?/i, () => {
-    const fw = t % 4 < 2;
-    put(7, 3, fw ? '|\n|##\n|##\n|#_\n|' : '|\n|#_\n|##\n|##\n|', 'r');
-    put(50, 3, fw ? '|\n##|\n##|\n_##|\n|' : '|\n_##|\n##|\n##|\n|', 'c');
-    put(28, 8, '(o_o)', 'y');
-    put(33, fw ? 7 : 8, fw ? '\\' : '/', 'y');
-    put(29, 9, '(*)', 'y');
-    put(30, 10, '|', 'y');
-    put(24, 11, '  _v_\n  |###|\n  |###|\n _|###|_\n/_______\\', 'c');
-    const ballot = /election|vote|voting|ballot/i.test(text);
-    if (ballot) {
-      put(42, 12, '[ ]\n|___|', 'c');
-      if (p > 4) put(42, 11, '[x]', 'g');
-    }
-    if (live && rng() < .25) emit(5 + rng() * 10, 13, 1, 'y', '*', 2, 2);
-    if (live && rng() < .25) emit(45 + rng() * 10, 13, 1, 'y', '*', 2, 2);
-    if (ballot && p > 5 && live && rng() < .2) emit(44, 11, 2, 'g', '+', 4, 3);
-    for (let i = 0; i < 8; i++) put(4 + i * 7, 14 + ((t + i) % 2), '(o)', 'n');
-    const w = ballot ? 'COUNTING VOTES' : /summit/i.test(text) ? 'WORLD SUMMIT' : 'AT THE PODIUM';
-    if (p > 3) put((W - w.length) / 2, 4, w, 'y');
-    hills();
-  }],
-  other: [/./, () => compose()]
-};
+function animate() {
+  const pr = preset;
+  if (pr.id === 'other') { compose(); return; }
+  backdrop(pr.backdrop);
+  let anchor = null;
+  for (const prop of pr.props) { const a = drawProp(prop, pr); if (a) anchor = a; }
+  drawActor(pr.actor, pr.action, { preset: pr, anchor });
+  drawLabel(pr);
+}
 
-const CAP = {
-  serious: ['World news', 'Breaking news', 'Still developing'],
-  files:   ['A fight over records', 'What happened', 'The story is still developing'],
-  space:   ['Liftoff!', 'Coming back down...', 'The tower catches it!'],
-  sport:   ['To the stadium', 'And they run...', 'Champions!'],
-  game:    ['Trying to sign in', 'The screen says no', 'Back again, later on'],
-  traffic: ['Off we go', 'Busy roads ahead', 'Drive safely'],
-  money:   ['Watching the chart', 'Here it goes...', 'What a day'],
-  chip:    ['A robot wants a chip', 'Barrier down!', 'No chip today'],
-  health:  ['A new morning', 'The watch continues', 'Hopeful news'],
-  weather: ['Snow starts falling', 'Building a friend', 'Cozy season'],
-  politics:['At the podium', 'All eyes on the mic', 'More to follow'],
-  other:   ['World news', "Today's story", 'More to follow']
-};
-const TITLE = { serious:'WORLD', files:'FILES', space:'SPACE', sport:'SPORT', game:'LOGIN', traffic:'TRAVEL', money:'MONEY', chip:'CHIPS', health:'HEALTH', weather:'SNOW', politics:'VOTE', other:'NEWS' };
+/* Presets are data, not functions: the first regex match wins.
+   The final 'other' preset is composed from understand() slots. */
+const PRESETS = [
+  { id: 'files', match: /epstein|classified|\bleak\b|leaked|documents|whistleblow/i, title: 'FILES', captions: ['A fight over records', 'What happened', 'The story is still developing'], backdrop: 'indoor', actor: 'none', action: 'idle', props: ['cabinet'], label: 'records' },
+  { id: 'space', match: /space|rocket|starship|moon|mars|nasa|satellite|astronaut|spacecraft|orbiter/i, title: 'SPACE', captions: ['Liftoff!', 'Coming back down...', 'The tower catches it!'], backdrop: 'starfield', actor: 'rocket', action: 'rise', props: ['tower'], label: 'caught' },
+  { id: 'sport', match: /\b(sport|football|soccer|goal|olympic|medal|champion|championship|tournament|stadium|striker|league|world cup)\b|won the/i, title: 'SPORT', captions: ['To the stadium', 'And they run...', 'Champions!'], backdrop: 'crowd', actor: 'person', action: 'run', props: ['ball'], label: 'champions' },
+  { id: 'game', match: /aula|school|login|sign in|xbox|playstation|roblox|\bgame\b|gaming|outage|internet|hack|breach|server/i, title: 'LOGIN', captions: ['Trying to sign in', 'The screen says no', 'Back again, later on'], backdrop: 'indoor', actor: 'person', action: 'idle', ax: 3, ay: 11, props: ['screen'], label: 'login' },
+  { id: 'money', match: /bitcoin|crypto|box office|\bmarkets?\b|\bstocks?\b|shares?\b|\bprice|\bprices\b|econom|bank|inflation|interest rate|\boil\b|dollars?|\beuros?\b|billion|consumer|\bbudget\b|\btax\b/i, title: 'MONEY', captions: ['Watching the chart', 'Here it goes...', 'What a day'], backdrop: 'city', actor: 'person', action: 'idle', props: ['chart'], label: 'chartDir' },
+  { id: 'chip', match: /\bchip\b|semiconductor|export controls|\bai\b|artificial intelligence|nvidia|robot|computer|software/i, title: 'CHIPS', captions: ['A robot wants a chip', 'Barrier down!', 'No chip today'], backdrop: 'starfield', actor: 'robot', action: 'travel', props: ['chipbox'], label: 'stop' },
+  { id: 'serious', match: /kill|dead|death|dies|\bwar\b|crash|quake|earthquake|\bfires?\b|strike|bomb|shoot|attack|trapped|insecurity|shooter|missile|\bmine\b|\bminers\b|landslide|threaten|military|\bfighters\b|troops|invasion|hostage|murder|terror/i, title: 'WORLD', captions: ['World news', 'Breaking news', 'Still developing'], backdrop: 'city', actor: 'heli', action: 'travel', props: ['rings', 'sirens'], label: 'breaking' },
+  { id: 'health', match: /ebola|health|virus|hospitals?\b|outbreak|vaccine|disease|cancer|patients?|doctors?|medical/i, title: 'HEALTH', captions: ['A new morning', 'The watch continues', 'Hopeful news'], backdrop: 'city', actor: 'group', action: 'celebrate', props: ['hospital', 'ecg', 'sun'], label: 'allclear' },
+  { id: 'weather', match: /\bstorms?\b|\bsnow|\brain(?:s|ing)?\b|\bfloods?\b|\bweather\b|heatwave|heat wave|\bdrought\b|hurricane|typhoon|wildfire/i, title: 'SNOW', captions: ['Snow starts falling', 'Building a friend', 'Cozy season'], backdrop: 'snow', actor: 'snowman', action: 'wave', props: ['pine'], label: 'none' },
+  { id: 'traffic', match: /\bcars?\b|traffic|\btrains?\b|bridge|recall|airbag|airports?|railway|motorway|evacuat/i, title: 'TRAVEL', captions: ['Off we go', 'Busy roads ahead', 'Drive safely'], backdrop: 'city', actor: 'land', action: 'travel', props: ['bridge'], label: 'recall' },
+  { id: 'politics', match: /election|vote|voting|ballot|president|prime minister|parliament|senate|lawmakers|congress|government|summit|minister|trump|security council|secretary-general|\bUN\b|talks|negotiat|diplom|\bpm\b|ousted|protests?|tensions?/i, title: 'VOTE', captions: ['At the podium', 'All eyes on the mic', 'More to follow'], backdrop: 'city', actor: 'person', action: 'meet', ax: 28, ay: 8, props: ['flags', 'podium', 'ballot', 'crowdheads'], label: 'podium' },
+  { id: 'other', match: /./, title: 'NEWS', captions: ['World news', "Today's story", 'More to follow'], backdrop: 'city', actor: 'person', action: 'idle', props: [], label: 'none' }
+];
+function pickPreset(v) {
+  return PRESETS.find(pr => pr.match.test(v)) || PRESETS[PRESETS.length - 1];
+}
+
+/* captions and titles now live in the PRESETS data */
 
 /* 3x5 pixel font, complete A-Z + 0-9 (the old map missed most letters). */
 const FONT = {
@@ -475,8 +559,8 @@ const news=["Trump confirms deal to sell historic property near White House to h
 function set(v) {
   parts = [];
   text = v;
-  kind = Object.keys(S).find(n => S[n][0].test(v)) || 'other';
-  sceneFn = S[kind][1];
+  preset = pickPreset(v);
+  kind = preset.id;
   slots = understand(v);
   seedRand(kind + '|' + v);
   p = pendingAt; pendingAt = 0; lastPhase = -1; lastTs = 0;
@@ -504,7 +588,7 @@ function setPlaying(v) {
 }
 
 function title() {
-  const w = (kind === 'other' && slots && slots.setting === 'stage') ? 'STARS' : (TITLE[kind] || 'NEWS');
+  const w = (preset.id === 'other' && slots && slots.setting === 'stage') ? 'STARS' : preset.title;
   const x0 = (W - w.length * 8 + 2) / 2 | 0;
   const slide = (1 - ease(p / .6)) * -12;
   for (let y = 2; y < 15; y++) for (let x = 0; x < W; x++) { grid[y][x] = ' '; cols[y][x] = ''; }
@@ -558,11 +642,11 @@ function drawScene(dt) {
   t = p * 12 | 0;
   grid = Array.from({ length: H }, () => Array(W).fill(' '));
   cols = Array.from({ length: H }, () => Array(W).fill(''));
-  sceneFn();
+  animate();
   fx(Math.max(0, dt));
 
   const phase = p < 3.3 ? 0 : p < 6.6 ? 1 : 2;
-  const caption = CAP[kind][phase];
+  const caption = preset.captions[phase];
   const msg = ' ' + caption + ' ';
   const mx = (W - msg.length) / 2 | 0;
   for (let i = 0; i < msg.length; i++) { grid[0][mx + i] = msg[i]; cols[0][mx + i] = 'cap'; }
